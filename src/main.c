@@ -23,6 +23,7 @@
 #include "hook.h"
 #include "debug.h"
 #include "kernelLibcEx.h"
+#include "save_config.h"
 #ifdef CONFIG
 #include "config.h"
 #endif
@@ -130,23 +131,6 @@ void dbgprint(const char* text, void* where, int psm)
 #define CLAMP127(x) ((x) < -128 ? - 128 : (x) > 127 ? 127 : (x))
 
 
-typedef struct
-{
-	short 	sensitivity;
-	short	adjust;
-	short	smooth;
-	char 	enabled;
-	char 	center_x, center_y;
-	char	min_x, max_x;
-	char	min_y, max_y;
-	char	remap;
-	char	forceanalog;
-	char	remapmodes[7];
-	char	num_remapmodes;
-	char	threshold;
-	char	idlestop, idleback;
-} JoySettings;
-
 static JoySettings g_settings = { 100, 30, 100, 1, 0, 0, -128,127,-128,127, 0, 1, { 0, 1, 2, 3, 4, 5, 6 }, 7, 112, 32, 32 };
 
 #ifdef CONFIG
@@ -178,6 +162,9 @@ static char g_calibrate = 0;
 static char g_info = 0;
 static char g_quit = 0;
 static char g_savesettings = 0;
+#if !defined(JOYSENS_LITE) && defined(CONFIG) && !defined(CONFIG_NOSAVE)
+static volatile int g_save_error = 0;
+#endif
 
 static char* g_executable = 0;
 static char g_stringbuffer[12];
@@ -657,6 +644,14 @@ void adjust_values(SceCtrlData *pad_data, int count, int neg)
 		}
 		
 		#ifndef JOYSENS_LITE
+		#if defined(CONFIG) && !defined(CONFIG_NOSAVE)
+		if (g_save_error)
+		{
+			DEBUG_RESET()
+			DEBUG_PRINTF("%s", saveErrorMessage(g_save_error))
+		}
+		else
+		#endif
 		if (g_info || (g_primarybtn && (buttons&g_primarybtn)==g_primarybtn))
 		{
 			DEBUG_RESET()
@@ -907,46 +902,8 @@ int load_config()
 	return 1;
 }
 
-int save_config()
-{
-#ifndef CONFIG_NOSAVE
-	debuglog("Saving configuration...\n");
-	char buffer[64];
-	
-	cfgSetInt( g_config, g_executable, "forceanalog", g_settings.forceanalog );
-	cfgSetInt( g_config, g_executable, "remap", g_settings.remap );
-	cfgSetInt( g_config, g_executable, "smooth", g_settings.smooth );
-	sprintf(buffer, "%i.%i", (int)g_settings.adjust / 10, (int)g_settings.adjust % 10 );
-	cfgSetString( g_config, g_executable, "adjust", buffer );
-	cfgSetInt( g_config, g_executable, "sensitivity", g_settings.sensitivity );
-	cfgSetInt( g_config, g_executable, "enable", g_settings.enabled );
-	
-	int i = 1;
-	char* bptr = buffer;
-	bptr += sprintf(bptr, "%i", (int)g_settings.remapmodes[0]);
-	for (;i<g_settings.num_remapmodes;i++)
-	{
-		bptr += sprintf(bptr, ",%i", (int)g_settings.remapmodes[i]);
-	}
-	cfgSetString( g_config, g_executable, "remapmodes", buffer );
-	
-	sprintf(buffer, "<%i,%i>", g_settings.center_x, g_settings.center_y );
-	cfgSetString( g_config, "SETTINGS", "center", buffer );
-	sprintf(buffer, "<%i,%i>", g_settings.min_x, g_settings.min_y );
-	cfgSetString( g_config, "SETTINGS", "min", buffer );
-	sprintf(buffer, "<%i,%i>", g_settings.max_x, g_settings.max_y );
-	cfgSetString( g_config, "SETTINGS", "max", buffer );
-	cfgSetInt( g_config, "SETTINGS", "idlestop", g_settings.idlestop );
-	cfgSetInt( g_config, "SETTINGS", "idleback", g_settings.idleback );
-	cfgSetInt( g_config, "SETTINGS", "threshold", g_settings.threshold );
-#endif
-
-	return 1;
-}
-
 #else
 #define load_config()  
-#define save_config()  
 #endif
 
 int main_thread(SceSize args, void *argp)
@@ -993,14 +950,14 @@ int main_thread(SceSize args, void *argp)
 	debuglog("\nDone.\n");
 	#endif
 	sceCtrlSetIdleCancelThreshold(g_settings.idlestop, g_settings.idleback);
-	#ifndef CONFIG_NOSAVE
+	#if defined(CONFIG) && !defined(CONFIG_NOSAVE) && !defined(JOYSENS_LITE)
 	while (!g_quit)
 	{
 		sceKernelDelayThread(100000);
 		if (g_savesettings)
 		{
 			g_savesettings = 0;
-			save_config();
+			g_save_error = saveSettings(g_config, g_executable, &g_settings) != 0;
 		}
 	}
 	#endif

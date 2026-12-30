@@ -12,6 +12,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | ID | Título | Status | Data | Arquivo |
 | :--- | :--- | :--- | :--- | :--- |
 | `DEC-TEC-001` | [Salvar configurações em cópia antes de substituir o INI](./decisoes-tecnicas/DEC-TEC-001-salvamento-ini-com-copia.md) | `vigente` | 2026-12-30 | `DEC-TEC-001-salvamento-ini-com-copia.md` |
+| `DEC-TEC-002` | [Exibir falhas de salvamento no painel do plugin](./decisoes-tecnicas/DEC-TEC-002-erro-de-salvamento-na-interface.md) | `vigente` | 2026-12-30 | `DEC-TEC-002-erro-de-salvamento-na-interface.md` |
 
 ---
 

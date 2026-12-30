@@ -43,6 +43,17 @@ CFLAGS += -DJOYSENS_LITE -DCONFIG_NOSAVE
 TARGET = joysens_lite
 endif
 
+ifeq ($(NOCONFIG),1)
+else
+ifeq ($(LITE),1)
+else
+ifeq ($(NOCONFIGSAVE),1)
+else
+OBJS += save_config.o
+endif
+endif
+endif
+
 ifdef BUILD_PLUGIN
 CFLAGS += -DBUILD_PLUGIN
 endif
