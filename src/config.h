@@ -12,7 +12,7 @@ typedef struct cfgFile
 cfgFile*	cfgOpen( const char* filename );
 void		cfgClose( cfgFile* cfg );
 
-char*	cfgGetString( cfgFile* cfg, const char* section, const char* element, const char* default_value );
+const char*	cfgGetString( cfgFile* cfg, const char* section, const char* element, const char* default_value );
 float	cfgGetFloat( cfgFile* cfg, const char* section, const char* element, float default_value );
 //int		cfgGetFixed( cfgFile* cfg, const char* section, const char* element, int default_value, int base );
 int		cfgGetInt( cfgFile* cfg, const char* section, const char* element, int default_value );
@@ -20,7 +20,15 @@ float*	cfgGetFloatv( cfgFile* cfg, const char* section, const char* element, flo
 int*	cfgGetIntv( cfgFile* cfg, const char* section, const char* element, int default_value[], int* sz );
 
 #ifndef CONFIG_NOSAVE
-int		cfgSetString( cfgFile* cfg, const char* section, const char* element, char* value );
+typedef struct cfgEntry
+{
+	const char* section;
+	const char* element;
+	const char* value;
+} cfgEntry;
+
+int		cfgSetEntries( cfgFile* cfg, const cfgEntry* entries, int count );
+int		cfgSetString( cfgFile* cfg, const char* section, const char* element, const char* value );
 int		cfgSetFloat( cfgFile* cfg, const char* section, const char* element, float value );
 int		cfgSetInt( cfgFile* cfg, const char* section, const char* element, int value );
 #endif

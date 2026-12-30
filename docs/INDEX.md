@@ -11,8 +11,9 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 
 | ID | Título | Status | Data | Arquivo |
 | :--- | :--- | :--- | :--- | :--- |
-| `DEC-TEC-001` | [Salvar configurações em cópia antes de substituir o INI](./decisoes-tecnicas/DEC-TEC-001-salvamento-ini-com-copia.md) | `vigente` | 2026-12-30 | `DEC-TEC-001-salvamento-ini-com-copia.md` |
-| `DEC-TEC-002` | [Exibir falhas de salvamento no painel do plugin](./decisoes-tecnicas/DEC-TEC-002-erro-de-salvamento-na-interface.md) | `vigente` | 2026-12-30 | `DEC-TEC-002-erro-de-salvamento-na-interface.md` |
+| `DEC-TEC-001` | [Salvar configurações em cópia antes de substituir o INI](./decisoes-tecnicas/DEC-TEC-001-salvamento-ini-com-copia.md) | `superada` | 2026-12-30 | `DEC-TEC-001-salvamento-ini-com-copia.md` |
+| `DEC-TEC-002` | [Exibir falhas de salvamento no painel do plugin](./decisoes-tecnicas/DEC-TEC-002-erro-de-salvamento-na-interface.md) | `superada` | 2026-12-30 | `DEC-TEC-002-erro-de-salvamento-na-interface.md` |
+| `DEC-TEC-003` | [Salvar todos os campos do INI em uma unica troca atomica](./decisoes-tecnicas/DEC-TEC-003-salvamento-atomico-multiplos-campos.md) | `vigente` | 2026-12-30 | `DEC-TEC-003-salvamento-atomico-multiplos-campos.md` |
 
 ---
 
@@ -41,6 +42,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `ERR-005` | [Falha de leitura de INI interpretada como fim de arquivo](./erros/ERR-005-falha-leitura-parcial-ini.md) | 2026-12-30 | `ERR-005-falha-leitura-parcial-ini.md` |
 | `ERR-006` | [Gravação parcial do INI podia ser reportada como sucesso](./erros/ERR-006-gravacao-parcial-ini.md) | 2026-12-30 | `ERR-006-gravacao-parcial-ini.md` |
 | `ERR-007` | [Decimais inválidos do INI eram aceitos parcialmente](./erros/ERR-007-validacao-decimais-ini.md) | 2026-12-30 | `ERR-007-validacao-decimais-ini.md` |
+| `ERR-008` | [strcasecmp aceitava prefixo e sobrescrevia chave ou secao errada](./erros/ERR-008-strcasecmp-sobrescreve-chave-prefixo.md) | 2026-12-30 | `ERR-008-strcasecmp-sobrescreve-chave-prefixo.md` |
 
 ---
 

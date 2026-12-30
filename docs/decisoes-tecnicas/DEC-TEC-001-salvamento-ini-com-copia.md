@@ -2,7 +2,8 @@
 id: DEC-TEC-001
 title: Salvar configurações em cópia antes de substituir o INI
 date: 2026-12-30
-status: vigente
+status: superada
+superseded_by: DEC-TEC-003
 evidence: verificado
 source_refs:
   - repo: joysens

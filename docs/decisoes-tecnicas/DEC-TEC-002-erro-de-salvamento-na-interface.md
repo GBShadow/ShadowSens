@@ -2,7 +2,8 @@
 id: DEC-TEC-002
 title: Exibir falhas de salvamento no painel do plugin
 date: 2026-12-30
-status: vigente
+status: superada
+superseded_by: DEC-TEC-003
 evidence: verificado
 source_refs:
   - repo: joysens

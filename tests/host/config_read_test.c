@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
     }
     fail_write_after = -1;
     require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "working-file write preserves original");
-    rename_count = 0; fail_rename_at = 3;
+    rename_count = 0; fail_rename_at = 2;
     if (cfgSetString(config, "SETTINGS", "valid", "new-value") != -1) {
         fprintf(stderr, "FAIL replacement failure must fail\n"); return 1;
     }
@@ -173,6 +173,12 @@ int main(int argc, char **argv) {
       require_string(contents, "[SETTINGS]\nvalid = fresh\n", "failed replacement preserves all bytes"); }
     if (cfgSetString(config, "SETTINGS", "valid", "new-value") != 0) return 1;
     require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "new-value", "successful replacement");
+    rename_count = 0; fail_rename_at = 3;
+    if (cfgSetString(config, "SETTINGS", "valid", "1") != -1) {
+        fprintf(stderr, "FAIL shrinking replacement failure must fail\n"); return 1;
+    }
+    fail_rename_at = -1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "new-value", "shrinking failure preserves original");
     if (cfgSetString(config, "SETTINGS", "valid", "1") != 0) return 1;
     file = fopen(argv[1], "rb");
     if (!file) return 2;
@@ -186,6 +192,25 @@ int main(int argc, char **argv) {
         if (!config) return 1;
         require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "1", "recover interrupted replacement");
     }
+    /* Prefix section/key collision & missing trailing newline append checks */
+    file = fopen(argv[1], "wb");
+    if (!file) return 2;
+    fputs("[S]\nonly = 1\n[SETTINGS]\nremap = 2\nremapmodes = 0,2", file);
+    fclose(file);
+    config = cfgOpen(argv[1]);
+    if (!config) return 2;
+    require_string(cfgGetString(config, "S", "only", "missing"), "1", "short section [S]");
+    require_string(cfgGetString(config, "SETTINGS", "remap", "missing"), "2", "prefix key remap");
+    if (cfgSetString(config, "S", "added", "7") != 0) return 1;
+    require_string(cfgGetString(config, "S", "added", "missing"), "7", "added key in [S]");
+    require_string(cfgGetString(config, "SETTINGS", "remap", "missing"), "2", "remap intact after [S] add");
+    if (cfgSetString(config, "SETTINGS", "remapmodes", "0,1") != 0) return 1;
+    require_string(cfgGetString(config, "SETTINGS", "remap", "missing"), "2", "remap not overwritten by remapmodes");
+    require_string(cfgGetString(config, "SETTINGS", "remapmodes", "missing"), "0,1", "remapmodes updated");
+    if (cfgSetString(config, "SETTINGS", "tailkey", "ok") != 0) return 1;
+    require_string(cfgGetString(config, "SETTINGS", "remapmodes", "missing"), "0,1", "remapmodes intact after EOF append");
+    require_string(cfgGetString(config, "SETTINGS", "tailkey", "missing"), "ok", "tailkey appended cleanly after no-newline EOF");
+    if (open_count != 0) { fprintf(stderr, "FAIL leaked descriptors: %d\n", open_count); return 1; }
     puts("PASS config read regression");
     return 0;
 }

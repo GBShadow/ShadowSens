@@ -724,7 +724,7 @@ int setframebuf_hook_func(int unk, void* addr, int width, int psm, int sync)
 
 
 #ifdef CONFIG
-__attribute ((__noinline__)) int map_button( char* str )
+__attribute ((__noinline__)) int map_button( const char* str )
 {
 	if (!str || *str==0) return 0;
 

@@ -240,7 +240,28 @@ float atof( const char* str )
 
 int	strcasecmp( const char* s1, const char* s2 )
 {
-	return strncasecmp( s1, s2, strlen(s1) );
+	while (*s1 && *s2)
+	{
+		unsigned char c1 = (unsigned char)*s1++;
+		unsigned char c2 = (unsigned char)*s2++;
+
+		if ((c1 >= 'a') && (c1 <= 'z'))
+			c1 -= 'a' - 'A';
+		if ((c2 >= 'a') && (c2 <= 'z'))
+			c2 -= 'a' - 'A';
+
+		if (c1 > c2)
+			return 1;
+		if (c1 < c2)
+			return -1;
+	}
+
+	if (*s1)
+		return 1;
+	if (*s2)
+		return -1;
+
+	return 0;
 }
 
 
@@ -443,8 +464,11 @@ char*	stristr( const char* s1, const char* s2 )
 	const char *cp = s1;
 	const char *str1, *str2;
 
+	if (!s1 || !s2)
+		return 0;
+
 	if (!*s2)
-		return s1;
+		return (char*)s1;
 
 	while (*cp)
 	{
@@ -469,7 +493,7 @@ char*	stristr( const char* s1, const char* s2 )
 		}
 
 		if (!*str2)
-			return cp;
+			return (char*)cp;
 
 		cp++;
 	}
