@@ -24,6 +24,9 @@
 #include "debug.h"
 #include "kernelLibcEx.h"
 #include "save_config.h"
+#ifndef JOYSENS_LITE
+#include "panel.h"
+#endif
 #ifdef CONFIG
 #include "config.h"
 #endif
@@ -44,81 +47,26 @@ int (*g_setframebuf)(int unk, void* addr, int width, int psm, int sync);
 
 #ifndef JOYSENS_LITE
 
-#define DEBUGMSG_SIZE 256
-static char debugmsg[DEBUGMSG_SIZE+DEBUGMSG_SIZE/4];
-char* debugcur = debugmsg;
+#define DEBUGMSG_SIZE PANEL_MSG_SIZE
+static char debugmsg[DEBUGMSG_SIZE + 1];
+static size_t debuglen = 0;
 
 extern u8 msx[];
 
-void dbgprint(const char* text, void* where, int psm)
+void dbgprint(const char* text, void* where, int width, int psm)
 {
-	if (text==0 || *text==0 || where==0) return;
-	int c, i, j, l;
-	unsigned char *font;
-	unsigned short *vram;
-	void *baseptr = 0;
-	int x = 2, y = 2;
+	void* baseptr;
+	size_t flush_bytes;
 
-	//sceKernelDcacheWritebackAll();
-	baseptr = (void*)((unsigned int)where&~0x40000000);
-	if (!((unsigned int)baseptr>=0x4000000 && (unsigned int)baseptr<0x4200000) &&
-		!((unsigned int)baseptr>=0x8800000 && (unsigned int)baseptr<0xA000000)) return;
-
-	int start_x = x, start_y = y;
-	for (c = 0; c < DEBUGMSG_SIZE; c++) {
-		char ch = text[c];
-		if (ch==0) break;
-		if (ch!='\n')
-		{
-			vram = (unsigned short*)baseptr + (x + y * 512);
-			if (psm==3)
-				vram += (x + y * 512);
-			
-			font = &msx[ (int)ch * 8 ];
-			for (i = l = 0; i < 8; i++, l += 8, font++) {
-				unsigned short* vram_ptr  = vram;
-				for (j = 0; j < 8; j++) {
-					if ((*font & (128 >> j)))
-					{
-						if (psm==3)
-						{
-							*((unsigned int*)vram_ptr) = 0xFFFFFFFF;
-							*((unsigned int*)vram_ptr+1+512) = 0;
-						}
-						else
-						{
-							*vram_ptr = 0xFFFF;
-							*(vram_ptr+1+512) = 0;
-						}
-					}
-					vram_ptr++;
-					if (psm==3) vram_ptr++;
-				}
-				vram += 512;
-				if (psm==3)
-					vram += 512;
-			}
-			x += 7;
-		}
-		else
-		{
-			x = start_x;
-			y += 8;
-			if (y>=272-8) y = start_y;
-		}
-		if (x>=480-7)
-		{
-			x = start_x;
-			y += 8;
-			if (y >= 272-8) y = start_y;
-		}
-	}
-	
-	sceKernelDcacheWritebackRange(baseptr,((unsigned int)vram-(unsigned int)baseptr));
+	if (!panelIsValidFramebuf((unsigned int)where, width, psm)) return;
+	baseptr = (void*)((unsigned int)where & ~0x40000000U);
+	flush_bytes = panelDrawText(text, baseptr, width, psm, msx);
+	if (flush_bytes > 0)
+		sceKernelDcacheWritebackRange(baseptr, flush_bytes);
 }
 
-#define DEBUG_RESET() { debugcur = debugmsg; memset(debugmsg,0,DEBUGMSG_SIZE); }
-#define DEBUG_PRINTF( ... ) { if (debugcur<debugmsg+DEBUGMSG_SIZE) debugcur += sprintf( debugcur, __VA_ARGS__ ); }
+#define DEBUG_RESET() do { panelBufReset(debugmsg, sizeof(debugmsg)); debuglen = 0; } while (0)
+#define DEBUG_PRINTF( ... ) do { char _line[96]; sprintf(_line, __VA_ARGS__); debuglen = panelBufAppend(debugmsg, sizeof(debugmsg), debuglen, _line); } while (0)
 
 #else // JOYSENS_LITE
 
@@ -170,7 +118,6 @@ static char* g_executable = 0;
 static char g_stringbuffer[12];
 
 #ifndef JOYSENS_LITE
-static char* g_remapmodes[] = { "None", "DPad->analog", "Analog->DPad", "Analog<->DPad", "Buttons->analog", "Analog->buttons", "Analog<->buttons" };
 #endif
 static int g_remapidx = 0;
 
@@ -647,29 +594,29 @@ void adjust_values(SceCtrlData *pad_data, int count, int neg)
 		#if defined(CONFIG) && !defined(CONFIG_NOSAVE)
 		if (g_save_error)
 		{
-			DEBUG_RESET()
-			DEBUG_PRINTF("%s", saveErrorMessage(g_save_error))
+			DEBUG_RESET();
+			DEBUG_PRINTF("%s", saveErrorMessage(g_save_error));
 		}
 		else
 		#endif
 		if (g_info || (g_primarybtn && (buttons&g_primarybtn)==g_primarybtn))
 		{
-			DEBUG_RESET()
+			DEBUG_RESET();
 			#ifdef DEBUG
-			DEBUG_PRINTF( "Adjusted analog axes: <%+04i,%+04i> -> <%+04i,%+04i>\n", last_real.Lx-128,last_real.Ly-128, pad_data[i].Lx-128, pad_data[i].Ly-128 )
+			DEBUG_PRINTF( "Adjusted analog axes: <%+04i,%+04i> -> <%+04i,%+04i>\n", last_real.Lx-128,last_real.Ly-128, pad_data[i].Lx-128, pad_data[i].Ly-128 );
 			#else
-			DEBUG_PRINTF( "Adjusted analog axes: <%i,%i> -> <%i,%i>\n", last_real.Lx-128,last_real.Ly-128, pad_data[i].Lx-128, pad_data[i].Ly-128 )
+			DEBUG_PRINTF( "Adjusted analog axes: <%i,%i> -> <%i,%i>\n", last_real.Lx-128,last_real.Ly-128, pad_data[i].Lx-128, pad_data[i].Ly-128 );
 			#endif
-			DEBUG_PRINTF( "JoySens: version %s - %s (info %s)\n", JOYSENSVERSION, g_settings.enabled?"on":"off",g_info?"pinned":"unpinned" )
-			DEBUG_PRINTF( "Sensitivity: %i%%\n", g_settings.sensitivity )
-			DEBUG_PRINTF( "Smooth: %i%%\n", g_settings.smooth )
-			DEBUG_PRINTF( "Adjust: %i.%i\n", (g_settings.adjust/10), (g_settings.adjust-(g_settings.adjust/10*10)) )
-			DEBUG_PRINTF( "Center: <%i,%i> (%i,%i)->(%i,%i)\n", g_settings.center_x, g_settings.center_y, g_settings.min_x, g_settings.min_y, g_settings.max_x, g_settings.max_y )
-			DEBUG_PRINTF( "Remap: %s\n", g_remapmodes[g_settings.remap] )
+			DEBUG_PRINTF( "JoySens: version %s - %s (info %s)\n", JOYSENSVERSION, g_settings.enabled?"on":"off",g_info?"pinned":"unpinned" );
+			DEBUG_PRINTF( "Sensitivity: %i%%\n", g_settings.sensitivity );
+			DEBUG_PRINTF( "Smooth: %i%%\n", g_settings.smooth );
+			DEBUG_PRINTF( "Adjust: %i.%i\n", (g_settings.adjust/10), (g_settings.adjust-(g_settings.adjust/10*10)) );
+			DEBUG_PRINTF( "Center: <%i,%i> (%i,%i)->(%i,%i)\n", g_settings.center_x, g_settings.center_y, g_settings.min_x, g_settings.min_y, g_settings.max_x, g_settings.max_y );
+			DEBUG_PRINTF( "Remap: %s\n", panelRemapModeName(g_settings.remap) );
 		}
 		else
 		{
-			DEBUG_RESET()
+			DEBUG_RESET();
 		}
 		#endif // JOYSENS_LITE
 		
@@ -715,8 +662,12 @@ int setframebuf_hook_func(int unk, void* addr, int width, int psm, int sync)
 {
 	//debuglog("Hooked sceDisplaySetFrameBuf( %i, %p, %i, %i )\n", unk, addr, width, psm);
 	//sprintf(debugcur,"Hooked sceDisplaySetFrameBuf( %i, %p, %i, %i, %i )\n", unk, addr, width, psm, sync);
-	dbgprint( debugmsg, addr, psm );
-	if (!g_info) DEBUG_RESET()
+	dbgprint( debugmsg, addr, width, psm );
+	#if defined(CONFIG) && !defined(CONFIG_NOSAVE)
+	if (!g_info && !g_save_error) DEBUG_RESET();
+	#else
+	if (!g_info) DEBUG_RESET();
+	#endif
 	
 	return g_setframebuf(unk, addr, width, psm, sync);
 }

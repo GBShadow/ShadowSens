@@ -41,6 +41,8 @@ endif
 ifeq ($(LITE),1)
 CFLAGS += -DJOYSENS_LITE -DCONFIG_NOSAVE
 TARGET = joysens_lite
+else
+OBJS += panel.o
 endif
 
 ifeq ($(NOCONFIG),1)

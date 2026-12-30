@@ -1,0 +1,156 @@
+#include <string.h>
+#include "panel.h"
+
+#define PSP_VRAM_START 0x04000000U
+#define PSP_VRAM_END   0x04200000U
+#define PSP_RAM_START  0x08800000U
+#define PSP_RAM_END    0x0C000000U
+
+static int isValidDims(int width, int psm)
+{
+	if (psm < 0 || psm > 3) return 0;
+	if (width < PANEL_SCREEN_WIDTH || width > 2048 || (width & 63) != 0) return 0;
+	return 1;
+}
+
+int panelIsValidFramebuf(unsigned int addr, int width, int psm)
+{
+	unsigned int base;
+	unsigned int bpp;
+	unsigned int fb_bytes;
+	unsigned int end;
+
+	if (addr == 0 || !isValidDims(width, psm)) return 0;
+
+	base = addr & ~0x40000000U;
+	bpp = (psm == 3) ? 4U : 2U;
+	fb_bytes = (unsigned int)width * (unsigned int)PANEL_SCREEN_HEIGHT * bpp;
+	end = base + fb_bytes;
+	if (end <= base) return 0;
+
+	if (base >= PSP_VRAM_START && end <= PSP_VRAM_END) return 1;
+	if (base >= PSP_RAM_START && end <= PSP_RAM_END) return 1;
+	return 0;
+}
+
+size_t panelDrawText(const char* text, void* baseptr, int width, int psm, const unsigned char* font)
+{
+	int c, i, j;
+	int start_x = 2, start_y = 2;
+	int x = start_x, y = start_y;
+	size_t bpp;
+	size_t max_flush_bytes = 0;
+
+	if (!text || *text == '\0' || !baseptr || !font || !isValidDims(width, psm))
+		return 0;
+
+	bpp = (psm == 3) ? 4U : 2U;
+	for (c = 0; c < PANEL_MSG_SIZE; c++) {
+		unsigned char ch = (unsigned char)text[c];
+		if (ch == 0) break;
+		if (ch == '\n') {
+			x = start_x;
+			y += 8;
+			if (y >= PANEL_SCREEN_HEIGHT - 8) y = start_y;
+			continue;
+		}
+		if (x >= PANEL_SCREEN_WIDTH - 7 || x + 8 >= width) {
+			x = start_x;
+			y += 8;
+			if (y >= PANEL_SCREEN_HEIGHT - 8) y = start_y;
+		}
+		if (y + 8 >= PANEL_SCREEN_HEIGHT) y = start_y;
+
+		{
+			const unsigned char* glyph = &font[(size_t)ch * 8U];
+			int wrote_glyph = 0;
+			if (psm == 3) {
+				unsigned int* row = (unsigned int*)baseptr + ((size_t)y * (size_t)width + (size_t)x);
+				for (i = 0; i < 8; i++) {
+					unsigned int* ptr = row;
+					unsigned char bits = glyph[i];
+					for (j = 0; j < 8; j++) {
+						if (bits & (128U >> j)) {
+							*ptr = 0xFFFFFFFFU;
+							*(ptr + 1 + width) = 0U;
+							wrote_glyph = 1;
+						}
+						ptr++;
+					}
+					row += width;
+				}
+			} else {
+				unsigned short* row = (unsigned short*)baseptr + ((size_t)y * (size_t)width + (size_t)x);
+				for (i = 0; i < 8; i++) {
+					unsigned short* ptr = row;
+					unsigned char bits = glyph[i];
+					for (j = 0; j < 8; j++) {
+						if (bits & (128U >> j)) {
+							*ptr = 0xFFFFU;
+							*(ptr + 1 + width) = 0U;
+							wrote_glyph = 1;
+						}
+						ptr++;
+					}
+					row += width;
+				}
+			}
+			if (wrote_glyph) {
+				size_t end_bytes = (size_t)(y + 9) * (size_t)width * bpp;
+				if (end_bytes > max_flush_bytes)
+					max_flush_bytes = end_bytes;
+			}
+		}
+		x += 7;
+	}
+
+	return max_flush_bytes;
+}
+
+void panelBufReset(char* buf, size_t size)
+{
+	if (buf && size > 0)
+		memset(buf, 0, size);
+}
+
+size_t panelBufAppend(char* buf, size_t size, size_t used, const char* text)
+{
+	size_t avail, len, copy;
+	if (!buf || size == 0) return 0;
+	if (used >= size) {
+		buf[size - 1] = '\0';
+		return size - 1;
+	}
+	if (!text) {
+		buf[used] = '\0';
+		return used;
+	}
+	avail = size - 1 - used;
+	len = strlen(text);
+	copy = len < avail ? len : avail;
+	if (copy > 0)
+		memcpy(buf + used, text, copy);
+	used += copy;
+	buf[used] = '\0';
+	return used;
+}
+
+const char* panelRemapModeName(int remap)
+{
+	static const char* const names[7] = {
+		"None",
+		"DPad->analog",
+		"Analog->DPad",
+		"Analog<->DPad",
+		"Buttons->analog",
+		"Analog->buttons",
+		"Analog<->buttons"
+	};
+	if (remap < 0 || remap >= 7) return "Unknown";
+	return names[remap];
+}
+
+const char* initErrorMessage(int failed)
+{
+	return failed ? "ERRO AO INICIAR\nFalha nos hooks de controle.\nPlugin desativado.\n" : 0;
+}

@@ -43,6 +43,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `ERR-006` | [Gravação parcial do INI podia ser reportada como sucesso](./erros/ERR-006-gravacao-parcial-ini.md) | 2026-12-30 | `ERR-006-gravacao-parcial-ini.md` |
 | `ERR-007` | [Decimais inválidos do INI eram aceitos parcialmente](./erros/ERR-007-validacao-decimais-ini.md) | 2026-12-30 | `ERR-007-validacao-decimais-ini.md` |
 | `ERR-008` | [strcasecmp aceitava prefixo e sobrescrevia chave ou secao errada](./erros/ERR-008-strcasecmp-sobrescreve-chave-prefixo.md) | 2026-12-30 | `ERR-008-strcasecmp-sobrescreve-chave-prefixo.md` |
+| `ERR-009` | [Renderizacao do painel usava vram nao inicializado, stride fixo e indice sem limite](./erros/ERR-009-renderizacao-painel-vram-e-limites.md) | 2026-12-30 | `ERR-009-renderizacao-painel-vram-e-limites.md` |
 
 ---
 
