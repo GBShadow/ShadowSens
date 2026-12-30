@@ -7,11 +7,16 @@
 #include "config.h"
 #include "pspiofilemgr.h"
 
+static int open_count;
+static int fail_open;
 int sceIoOpen(const char *path, int flags, int mode) {
     (void)flags; (void)mode;
-    return _open(path, _O_RDWR | _O_CREAT | _O_BINARY, _S_IREAD | _S_IWRITE);
+    if (fail_open) return -1;
+    int fd = _open(path, _O_RDWR | _O_CREAT | _O_BINARY, _S_IREAD | _S_IWRITE);
+    if (fd >= 0) open_count++;
+    return fd;
 }
-int sceIoClose(int fd) { return _close(fd); }
+int sceIoClose(int fd) { int result = _close(fd); if (!result) open_count--; return result; }
 int sceIoRead(int fd, void *buffer, int size) { return _read(fd, buffer, size); }
 int sceIoWrite(int fd, const void *buffer, int size) { return _write(fd, buffer, size); }
 int sceIoLseek32(int fd, int offset, int origin) { return (int)_lseek(fd, offset, origin); }
@@ -43,7 +48,7 @@ int main(int argc, char **argv) {
     if (!file) return 2;
     fprintf(file, "[%s]\nwrong = 1\n[SETTINGS]\n%s = wrong\nvalid = 42\n%s = boundary\n", long_name, long_name, prefix);
     for (int i = 0; i < 127; ++i) fputc('x', file);
-    fprintf(file, "phantom = invalid\nmodes = 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\nfinal = 99");
+    fprintf(file, "phantom = invalid\nmodes = 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\ninvalid = abc\nhuge = 9999999999999999999\nbadlist = 1,nope,3\nfinal = 99");
     fclose(file);
     config = cfgOpen(argv[1]);
     if (!config) return 2;
@@ -52,6 +57,10 @@ int main(int argc, char **argv) {
     require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "42", "valid entry after oversized input");
     require_string(cfgGetString(config, "SETTINGS", "phantom", "missing"), "missing", "overlong line must not become another entry");
     require_string(cfgGetString(config, "SETTINGS", "final", "missing"), "99", "final line without newline");
+    if (cfgGetInt(config, "SETTINGS", "invalid", 73) != 73 ||
+        cfgGetInt(config, "SETTINGS", "huge", 73) != 73) {
+        fprintf(stderr, "FAIL invalid integer fallback\n"); return 1;
+    }
     {
         int count = 0;
         int fallback[] = { 99 };
@@ -60,10 +69,31 @@ int main(int argc, char **argv) {
             fprintf(stderr, "FAIL bounded integer vector: count %d\n", count);
             return 1;
         }
+        count = 1;
+        values = cfgGetIntv(config, "SETTINGS", "badlist", fallback, &count);
+        if (values != fallback || count != 1) {
+            fprintf(stderr, "FAIL invalid integer vector fallback\n"); return 1;
+        }
     }
     if (cfgSetString(config, "SETTINGS", "valid", "43") != 0) return 1;
     require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "43", "saved entry");
     require_string(cfgGetString(config, "SETTINGS", "final", "missing"), "99", "final entry after save");
+    if (cfgSetString(config, "SETTINGS", "valid", "43") != 0 || open_count != 0) {
+        fprintf(stderr, "FAIL unchanged save leaked descriptor\n"); return 1;
+    }
+    fail_open = 1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "missing", "failed open default");
+    if (cfgSetString(config, "SETTINGS", "valid", "44") != -1) {
+        fprintf(stderr, "FAIL failed open save\n"); return 1;
+    }
+    fail_open = 0;
+    file = fopen(argv[1], "wb");
+    if (!file) return 2;
+    fputs("[SETTINGS]\nvalid = fresh\n", file);
+    fclose(file);
+    config = cfgOpen(argv[1]);
+    if (!config) return 2;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "reopen after file replacement");
     puts("PASS config read regression");
     return 0;
 }

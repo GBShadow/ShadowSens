@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "config.h"
 #include "debug.h"
 #include "kernelLibcEx.h"
@@ -86,6 +87,15 @@ static char last_section[NUM_CACHED_SECTIONS][64] = { { 0 } };
 static int  last_section_offs[NUM_CACHED_SECTIONS] = { 0 };
 static int	last_section_idx = 0;
 
+static void resetReadState(void)
+{
+	bufferSize = 0;
+	bufferPos = 0;
+	memset(last_section, 0, sizeof(last_section));
+	memset(last_section_offs, 0, sizeof(last_section_offs));
+	last_section_idx = 0;
+}
+
 static int isSectionLine(const char* line)
 {
 	while (*line==' ' || *line=='\t') line++;
@@ -156,6 +166,8 @@ static int cfgElementFind( cfgFile* cfg, const char* name )
 cfgFile* cfgOpen( const char* filename )
 {
 	static cfgFile file;
+	if (!filename || strlen(filename) >= sizeof(file.name)) return 0;
+	resetReadState();
 	memset(&file,0,sizeof(file));
 	
 	file.fd = sceIoOpen( filename, PSP_O_RDWR | PSP_O_CREAT, 0777 );
@@ -190,6 +202,8 @@ __attribute ((__noinline__)) char*	cfgGetString( cfgFile* cfg, const char* secti
 	debuglog("cfgGetString: '%s', '%s', '%s'\n", section, element, default_value);
 	
 	cfg->fd = sceIoOpen( cfg->name, PSP_O_RDWR | PSP_O_CREAT, 0777 );
+	if (cfg->fd < 0) return default_value;
+	resetReadState();
 	if (!cfgElementFind( cfg, section ))
 	{
 		sceIoClose( cfg->fd );
@@ -227,6 +241,27 @@ __attribute ((__noinline__)) char*	cfgGetString( cfgFile* cfg, const char* secti
 
 const char* default_value_str = "0";
 
+static int parseInteger(const char** input, int* result)
+{
+	const char* p = *input;
+	unsigned int value = 0;
+	unsigned int limit;
+	int negative = 0;
+	if (*p=='-' || *p=='+') negative = (*p++=='-');
+	if (*p<'0' || *p>'9') return 0;
+	limit = negative ? (unsigned int)INT_MAX + 1U : (unsigned int)INT_MAX;
+	while (*p>='0' && *p<='9')
+	{
+		unsigned int digit = (unsigned int)(*p-'0');
+		if (value > (limit-digit)/10U) return 0;
+		value = value*10U + digit;
+		p++;
+	}
+	*result = negative ? (value == (unsigned int)INT_MAX+1U ? INT_MIN : -(int)value) : (int)value;
+	*input = p;
+	return 1;
+}
+
 float	cfgGetFloat( cfgFile* cfg, const char* section, const char* element, float default_value )
 {
 	const char* ret = cfgGetString( cfg, section, element, default_value_str );
@@ -244,7 +279,10 @@ int		cfgGetInt( cfgFile* cfg, const char* section, const char* element, int defa
 		return default_value;
 	while (*ret == ' ' || (*ret >= '\t' && *ret <= '\r'))
 		ret++;
-	return __atoi(&ret, 0);
+	int value;
+	if (!parseInteger(&ret, &value)) return default_value;
+	while (*ret == ' ' || (*ret >= '\t' && *ret <= '\r')) ret++;
+	return *ret ? default_value : value;
 }
 /*
 int		cfgGetFixed( cfgFile* cfg, const char* section, const char* element, int default_value, int base )
@@ -312,7 +350,8 @@ int*	cfgGetIntv( cfgFile* cfg, const char* section, const char* element, int def
 	{
 		while (*ret==' ' || *ret=='\t')
 			ret++;
-		iretv[i++] = __atoi( &ret, 0 );
+		if (!parseInteger(&ret, &iretv[i])) return default_value;
+		i++;
 		debuglog("         : retv[%i] = '%i'\n", i-1, iretv[i-1]);
 		int sep = 0;
 		while (*ret==' ' || *ret=='\t' || *ret==',' || *ret==';')
@@ -323,6 +362,8 @@ int*	cfgGetIntv( cfgFile* cfg, const char* section, const char* element, int def
 			}
 			ret++;
 		}
+		if (*ret && *ret!='>' && *ret!=')' && *ret!=']' &&
+			*ret!='+' && *ret!='-' && (*ret<'0' || *ret>'9')) return default_value;
 	}
 	if (sz)
 		*sz = i;
@@ -340,6 +381,8 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 		return -1;
 
 	cfg->fd = sceIoOpen( cfg->name, PSP_O_RDWR | PSP_O_CREAT, 0777 );
+	if (cfg->fd < 0) return -1;
+	resetReadState();
 	debuglog("cfgSetString: '%s' '%s' '%s'\n", section, element, value);
 
 	if (!cfgElementFind( cfg, section ))
@@ -391,6 +434,8 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 				if (strcmp( value, lvalue )==0)
 				{
 					debuglog("            : element already set. Nothing done.\n");
+					sceIoClose(cfg->fd);
+					resetReadState();
 					return 0;
 				}
 				
