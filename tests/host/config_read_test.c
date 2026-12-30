@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
     if (!file) return 2;
     fprintf(file, "[%s]\nwrong = 1\n[SETTINGS]\n%s = wrong\nvalid = 42\n%s = boundary\n", long_name, long_name, prefix);
     for (int i = 0; i < 127; ++i) fputc('x', file);
-    fprintf(file, "phantom = invalid\nmodes = 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\ninvalid = abc\nhuge = 9999999999999999999\nbadlist = 1,nope,3\nfinal = 99");
+    fprintf(file, "phantom = invalid\nmodes = 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\ninvalid = abc\nhuge = 9999999999999999999\nbadlist = 1,nope,3\ndecimal = 3.25\nscientific = 1.5e1\nnegative = -0.5\nbadfloat = 3x\nbadexp = 1e+\nlongexp = 1e0001\nfloatoverflow = 9999999999999999999\nfinal = 99");
     fclose(file);
     config = cfgOpen(argv[1]);
     if (!config) return 2;
@@ -87,6 +87,15 @@ int main(int argc, char **argv) {
     if (cfgGetInt(config, "SETTINGS", "invalid", 73) != 73 ||
         cfgGetInt(config, "SETTINGS", "huge", 73) != 73) {
         fprintf(stderr, "FAIL invalid integer fallback\n"); return 1;
+    }
+    if (cfgGetFloat(config, "SETTINGS", "decimal", 7.0f) != 3.25f ||
+        cfgGetFloat(config, "SETTINGS", "scientific", 7.0f) != 15.0f ||
+        cfgGetFloat(config, "SETTINGS", "negative", 7.0f) != -0.5f ||
+        cfgGetFloat(config, "SETTINGS", "badfloat", 7.0f) != 7.0f ||
+        cfgGetFloat(config, "SETTINGS", "badexp", 7.0f) != 7.0f ||
+        cfgGetFloat(config, "SETTINGS", "longexp", 7.0f) != 7.0f ||
+        cfgGetFloat(config, "SETTINGS", "floatoverflow", 7.0f) != 7.0f) {
+        fprintf(stderr, "FAIL floating point validation\n"); return 1;
     }
     {
         int count = 0;

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <float.h>
 #include "config.h"
 #include "debug.h"
 #include "kernelLibcEx.h"
@@ -286,11 +287,41 @@ static int parseInteger(const char** input, int* result)
 float	cfgGetFloat( cfgFile* cfg, const char* section, const char* element, float default_value )
 {
 	const char* ret = cfgGetString( cfg, section, element, default_value_str );
+	const char* p;
+	unsigned int mantissa = 0;
+	int digits = 0, fraction = 0, hasDecimal = 0, exponent = 0, exponentDigits = 0, negativeExponent = 0;
+	float value;
 	debuglog("cfgGetFloat: '%s' (%p)\n", ret, ret);
 	if (ret==default_value_str)
 		return default_value;
-	else
-		return __atof(&ret);
+	p = ret;
+	if (*p=='+' || *p=='-') p++;
+	while ((*p>='0' && *p<='9') || (*p=='.' && !hasDecimal)) {
+		if (*p=='.') hasDecimal = 1;
+		else {
+			unsigned int digit = (unsigned int)(*p-'0');
+			if (mantissa > ((unsigned int)INT_MAX-digit)/10U) return default_value;
+			mantissa = mantissa*10U + digit;
+			digits++;
+			if (hasDecimal && ++fraction > 30) return default_value;
+		}
+		p++;
+	}
+	if (!digits) return default_value;
+	if (*p=='e' || *p=='E') {
+		p++;
+		if (*p=='+' || *p=='-') negativeExponent = (*p++=='-');
+		if (*p<'0' || *p>'9') return default_value;
+		while (*p>='0' && *p<='9') {
+			if (++exponentDigits > 3) return default_value;
+			exponent = exponent*10 + (*p++-'0');
+			if (exponent > 30) return default_value;
+		}
+	}
+	if (*p || (negativeExponent ? -exponent : exponent)-fraction < -30) return default_value;
+	value = __atof(&ret);
+	if (value != value || value > FLT_MAX || value < -FLT_MAX) return default_value;
+	return value;
 }
 
 int		cfgGetInt( cfgFile* cfg, const char* section, const char* element, int default_value )

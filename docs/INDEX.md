@@ -40,6 +40,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `ERR-004` | [Estado obsoleto e falhas de validação na configuração](./erros/ERR-004-cache-numeros-e-arquivos-ini.md) | 2026-12-30 | `ERR-004-cache-numeros-e-arquivos-ini.md` |
 | `ERR-005` | [Falha de leitura de INI interpretada como fim de arquivo](./erros/ERR-005-falha-leitura-parcial-ini.md) | 2026-12-30 | `ERR-005-falha-leitura-parcial-ini.md` |
 | `ERR-006` | [Gravação parcial do INI podia ser reportada como sucesso](./erros/ERR-006-gravacao-parcial-ini.md) | 2026-12-30 | `ERR-006-gravacao-parcial-ini.md` |
+| `ERR-007` | [Decimais inválidos do INI eram aceitos parcialmente](./erros/ERR-007-validacao-decimais-ini.md) | 2026-12-30 | `ERR-007-validacao-decimais-ini.md` |
 
 ---
 
