@@ -1,4 +1,7 @@
-# joysens
+# ShadowSens
+
+Fork de [JoySens](https://github.com/albe/joysens), criado por Alexander "Raphael" Berl. O histórico e a documentação originais estão no repositório upstream; a licença original está em `LICENSE`.
+
 Infamous PSP Plugin for fixing broken Joysticks on the Playstation Portable
 
 Created by Alexander "Raphael" Berl, sometime during 2007-2008
