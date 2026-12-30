@@ -11,10 +11,17 @@ static int open_count;
 static int fail_open;
 static int fail_read_after = -1;
 static int fail_seek;
+static int fail_write_after = -1;
+static int fail_rename_at = -1;
+static int rename_count;
 int sceIoOpen(const char *path, int flags, int mode) {
-    (void)flags; (void)mode;
+    (void)mode;
     if (fail_open) return -1;
-    int fd = _open(path, _O_RDWR | _O_CREAT | _O_BINARY, _S_IREAD | _S_IWRITE);
+    int options = _O_BINARY | ((flags & PSP_O_RDWR) == PSP_O_RDWR ? _O_RDWR : (flags & PSP_O_WRONLY ? _O_WRONLY : _O_RDONLY));
+    if (flags & PSP_O_CREAT) options |= _O_CREAT;
+    if (flags & PSP_O_EXCL) options |= _O_EXCL;
+    if (flags & PSP_O_TRUNC) options |= _O_TRUNC;
+    int fd = _open(path, options, _S_IREAD | _S_IWRITE);
     if (fd >= 0) open_count++;
     return fd;
 }
@@ -27,7 +34,18 @@ int sceIoRead(int fd, void *buffer, int size) {
     }
     return _read(fd, buffer, size);
 }
-int sceIoWrite(int fd, const void *buffer, int size) { return _write(fd, buffer, size); }
+int sceIoWrite(int fd, const void *buffer, int size) {
+    if (fail_write_after == 0) return -1;
+    if (fail_write_after > 0 && size > fail_write_after) size = fail_write_after;
+    int result = _write(fd, buffer, size);
+    if (fail_write_after > 0 && result > 0) fail_write_after -= result;
+    return result;
+}
+int sceIoRename(const char *from, const char *to) {
+    if (++rename_count == fail_rename_at) return -1;
+    return rename(from, to);
+}
+int sceIoRemove(const char *path) { return remove(path); }
 int sceIoLseek32(int fd, int offset, int origin) { return fail_seek ? -1 : (int)_lseek(fd, offset, origin); }
 
 static void require_string(const char *actual, const char *expected, const char *name) {
@@ -118,6 +136,47 @@ int main(int argc, char **argv) {
     }
     fail_seek = 0;
     require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "read after seek error");
+    fail_write_after = 3;
+    if (cfgSetString(config, "SETTINGS", "valid", "new-value") != -1) {
+        fprintf(stderr, "FAIL partial write must fail\n"); return 1;
+    }
+    fail_write_after = -1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "partial write preserves original");
+    file = fopen(argv[1], "rb");
+    if (!file) return 2;
+    { char contents[128] = {0}; fread(contents, 1, sizeof(contents)-1, file); fclose(file);
+      require_string(contents, "[SETTINGS]\nvalid = fresh\n", "partial write preserves all bytes"); }
+    fail_write_after = 28;
+    if (cfgSetString(config, "SETTINGS", "valid", "new-value") != -1) {
+        fprintf(stderr, "FAIL partial working-file write must fail\n"); return 1;
+    }
+    fail_write_after = -1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "working-file write preserves original");
+    rename_count = 0; fail_rename_at = 3;
+    if (cfgSetString(config, "SETTINGS", "valid", "new-value") != -1) {
+        fprintf(stderr, "FAIL replacement failure must fail\n"); return 1;
+    }
+    fail_rename_at = -1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "replacement failure preserves original");
+    file = fopen(argv[1], "rb");
+    if (!file) return 2;
+    { char contents[128] = {0}; fread(contents, 1, sizeof(contents)-1, file); fclose(file);
+      require_string(contents, "[SETTINGS]\nvalid = fresh\n", "failed replacement preserves all bytes"); }
+    if (cfgSetString(config, "SETTINGS", "valid", "new-value") != 0) return 1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "new-value", "successful replacement");
+    if (cfgSetString(config, "SETTINGS", "valid", "1") != 0) return 1;
+    file = fopen(argv[1], "rb");
+    if (!file) return 2;
+    { char contents[128] = {0}; fread(contents, 1, sizeof(contents)-1, file); fclose(file);
+      require_string(contents, "[SETTINGS]\nvalid = 1\n", "shorter replacement truncates old bytes"); }
+    {
+        char backup[160];
+        snprintf(backup, sizeof(backup), "%s.bak", argv[1]);
+        if (rename(argv[1], backup) != 0) return 1;
+        config = cfgOpen(argv[1]);
+        if (!config) return 1;
+        require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "1", "recover interrupted replacement");
+    }
     puts("PASS config read regression");
     return 0;
 }

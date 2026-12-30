@@ -173,6 +173,21 @@ cfgFile* cfgOpen( const char* filename )
 {
 	static cfgFile file;
 	if (!filename || strlen(filename) >= sizeof(file.name)) return 0;
+#ifndef CONFIG_NOSAVE
+	if (strlen(filename) + 4 < sizeof(file.name)) {
+		char backup[128];
+		int probe = sceIoOpen(filename, PSP_O_RDONLY, 0);
+		if (probe >= 0) sceIoClose(probe);
+		else {
+			sprintf(backup, "%s.bak", filename);
+			probe = sceIoOpen(backup, PSP_O_RDONLY, 0);
+			if (probe >= 0) {
+				sceIoClose(probe);
+				if (sceIoRename(backup, filename) < 0) return 0;
+			}
+		}
+	}
+#endif
 	resetReadState();
 	memset(&file,0,sizeof(file));
 	
@@ -378,13 +393,36 @@ int*	cfgGetIntv( cfgFile* cfg, const char* section, const char* element, int def
 }
 
 #ifndef CONFIG_NOSAVE
-__attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* section, const char* element, char* value )
+static int trimWorkingFile(const char* name, int length)
+{
+	char trimmed[128], data[BUFFER_SIZE];
+	int source, destination, remaining = length, count, failed = 0;
+	if (strlen(name) + 4 >= sizeof(trimmed)) return -1;
+	sprintf(trimmed, "%s.cut", name);
+	source = sceIoOpen(name, PSP_O_RDONLY, 0);
+	if (source < 0) return -1;
+	destination = sceIoOpen(trimmed, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0777);
+	if (destination < 0) { sceIoClose(source); return -1; }
+	while (remaining > 0) {
+		count = sceIoRead(source, data, remaining < BUFFER_SIZE ? remaining : BUFFER_SIZE);
+		if (count <= 0 || sceIoWrite(destination, data, count) != count) { failed = 1; break; }
+		remaining -= count;
+	}
+	if (sceIoClose(source) < 0) failed = 1;
+	if (sceIoClose(destination) < 0) failed = 1;
+	if (!failed && sceIoRemove(name) >= 0 && sceIoRename(trimmed, name) >= 0) return 0;
+	sceIoRemove(trimmed);
+	return -1;
+}
+
+__attribute ((__noinline__)) static int cfgSetStringWorking( cfgFile* cfg, const char* section, const char* element, char* value )
 {
 	if (!cfg)
 		return -1;
 	
 	if (!section || !element || *section==0 || *element==0)
 		return -1;
+	if (!value || strlen(section) + strlen(element) + strlen(value) + 16 >= BUFFER_SIZE) return -1;
 
 	cfg->fd = sceIoOpen( cfg->name, PSP_O_RDWR | PSP_O_CREAT, 0777 );
 	if (cfg->fd < 0) return -1;
@@ -405,14 +443,15 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 		}
 		int fpos = sceIoLseek32( cfg->fd, 0, SEEK_END );
 		debuglog("            : writing at (%i) %i bytes\n", fpos, strlen(buffer));
-		sceIoWrite( cfg->fd, buffer, strlen(buffer) );
+		if (fpos < 0 || sceIoWrite( cfg->fd, buffer, strlen(buffer) ) != (int)strlen(buffer)) {
+			sceIoClose(cfg->fd); resetReadState(); return -1;
+		}
 		sceIoLseek32( cfg->fd, cfg->fpos+bufferSize, SEEK_SET );
 		
 		//Flush readbuffer!
 		bufferSize = 0;
 		bufferPos = 0;
-		sceIoClose( cfg->fd );
-		return 0;
+		return sceIoClose( cfg->fd ) < 0 ? -1 : 0;
 	}
 
 	char* line;
@@ -441,9 +480,9 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 				if (strcmp( value, lvalue )==0)
 				{
 					debuglog("            : element already set. Nothing done.\n");
-					sceIoClose(cfg->fd);
+					int closeResult = sceIoClose(cfg->fd);
 					resetReadState();
-					return 0;
+					return closeResult < 0 ? -1 : 0;
 				}
 				
 				skipline = 1;
@@ -466,15 +505,20 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 		sprintf(buffer, "%s = %s\n", element, value);
 	}
 	int toread;
+	int endpos = sceIoLseek32(cfg->fd, 0, SEEK_END);
+	int sourcepos;
+	if (endpos < 0) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 	if (skipline==1)
 	{
-		toread = sceIoLseek32( cfg->fd, 0, SEEK_END ) - sceIoLseek32( cfg->fd, cfg->fpos, SEEK_SET );
+		sourcepos = sceIoLseek32( cfg->fd, cfg->fpos, SEEK_SET );
 	}
 	else
 	{
 		if (fpos>lastfpos) fpos = lastfpos;
-		toread = sceIoLseek32( cfg->fd, 0, SEEK_END ) - sceIoLseek32( cfg->fd, fpos, SEEK_SET );
+		sourcepos = sceIoLseek32( cfg->fd, fpos, SEEK_SET );
 	}
+	if (sourcepos < 0 || sourcepos > endpos) { sceIoClose(cfg->fd); resetReadState(); return -1; }
+	toread = endpos - sourcepos;
 
 	char readbuffer[BUFFER_SIZE];
 	int read;
@@ -483,30 +527,69 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 	while (toread>0 && (read = sceIoRead( cfg->fd, readbuffer, BUFFER_SIZE ))>0)
 	{
 		readpos = sceIoLseek32( cfg->fd, 0, SEEK_CUR );
+		if (readpos < 0) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 		debuglog("            : toread (%i) - read(%i) - rpos(%i)\n", toread, read, readpos);
 		if (read > toread) read = toread;
 		toread -= read;
 		//debuglog("            : readbuffer = \n%s\n", readbuffer);
-		sceIoLseek32( cfg->fd, fpos, SEEK_SET );
+		if (sceIoLseek32( cfg->fd, fpos, SEEK_SET ) < 0) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 		int write = BUFFER_SIZE-blen;
 		if (write>read) write = read;
 		debuglog("            : towrite (%i) - write(%i) - wpos(%i)\n", blen+write, write, fpos);
 		memcpy( buffer+blen, readbuffer, write );
 		//debuglog("            : buffer = \n%s\n", buffer);
-		sceIoWrite( cfg->fd, buffer, blen+write );
+		if (sceIoWrite( cfg->fd, buffer, blen+write ) != blen+write) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 		memcpy( buffer, readbuffer + write, read-write );
 		blen = read-write;
 		fpos = sceIoLseek32( cfg->fd, 0, SEEK_CUR );
-		sceIoLseek32( cfg->fd, readpos, SEEK_SET );
+		if (fpos < 0 || sceIoLseek32( cfg->fd, readpos, SEEK_SET ) < 0) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 	}
 	//debuglog("            : buffer = \n%s\n", buffer);
-	sceIoWrite( cfg->fd, buffer, blen );
+	if (toread != 0 || sceIoLseek32(cfg->fd, fpos, SEEK_SET) < 0 ||
+		sceIoWrite( cfg->fd, buffer, blen ) != blen) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 
 	//Flush readbuffer!
 	bufferSize = 0;
 	bufferPos = 0;
-	sceIoClose( cfg->fd );
-	return 0;
+	if (sceIoClose( cfg->fd ) < 0) return -1;
+	return trimWorkingFile(cfg->name, fpos + blen);
+}
+
+int cfgSetString(cfgFile* cfg, const char* section, const char* element, char* value)
+{
+	char temporary[128], backup[128], copyBuffer[BUFFER_SIZE];
+	cfgFile working;
+	int source, destination, count, result = -1, backupProbe;
+	if (!cfg || !section || !element || !value || strlen(cfg->name) + 8 >= sizeof(temporary)) return -1;
+	sprintf(temporary, "%s.tmp", cfg->name);
+	sprintf(backup, "%s.bak", cfg->name);
+	backupProbe = sceIoOpen(backup, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0777);
+	if (backupProbe < 0) return -1;
+	if (sceIoClose(backupProbe) < 0 || sceIoRemove(backup) < 0) return -1;
+	source = sceIoOpen(cfg->name, PSP_O_RDONLY, 0);
+	if (source < 0) return -1;
+	destination = sceIoOpen(temporary, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0777);
+	if (destination < 0) { sceIoClose(source); return -1; }
+	while ((count = sceIoRead(source, copyBuffer, sizeof(copyBuffer))) > 0)
+		if (sceIoWrite(destination, copyBuffer, count) != count) { count = -1; break; }
+	if (sceIoClose(source) < 0) count = -1;
+	if (sceIoClose(destination) < 0) count = -1;
+	if (count < 0) goto cleanup;
+	memset(&working, 0, sizeof(working));
+	strcpy(working.name, temporary);
+	if (cfgSetStringWorking(&working, section, element, value) != 0) goto cleanup;
+	if (sceIoRename(cfg->name, backup) < 0) goto cleanup;
+	if (sceIoRename(temporary, cfg->name) < 0) {
+		/* Keep the backup if the rollback fails. */
+		sceIoRename(backup, cfg->name);
+		goto cleanup;
+	}
+	result = 0;
+	sceIoRemove(backup);
+cleanup:
+	sceIoRemove(temporary);
+	resetReadState();
+	return result;
 }
 /*
 int		cfgSetFloat( cfgFile* cfg, const char* section, const char* element, float value )

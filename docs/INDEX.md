@@ -11,6 +11,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 
 | ID | Título | Status | Data | Arquivo |
 | :--- | :--- | :--- | :--- | :--- |
+| `DEC-TEC-001` | [Salvar configurações em cópia antes de substituir o INI](./decisoes-tecnicas/DEC-TEC-001-salvamento-ini-com-copia.md) | `vigente` | 2026-12-30 | `DEC-TEC-001-salvamento-ini-com-copia.md` |
 
 ---
 
@@ -37,6 +38,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `ERR-003` | [Linhas longas geram entradas falsas e listas informam tamanho incorreto](./erros/ERR-003-linhas-e-listas-ini.md) | 2026-12-30 | `ERR-003-linhas-e-listas-ini.md` |
 | `ERR-004` | [Estado obsoleto e falhas de validação na configuração](./erros/ERR-004-cache-numeros-e-arquivos-ini.md) | 2026-12-30 | `ERR-004-cache-numeros-e-arquivos-ini.md` |
 | `ERR-005` | [Falha de leitura de INI interpretada como fim de arquivo](./erros/ERR-005-falha-leitura-parcial-ini.md) | 2026-12-30 | `ERR-005-falha-leitura-parcial-ini.md` |
+| `ERR-006` | [Gravação parcial do INI podia ser reportada como sucesso](./erros/ERR-006-gravacao-parcial-ini.md) | 2026-12-30 | `ERR-006-gravacao-parcial-ini.md` |
 
 ---
 
