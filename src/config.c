@@ -87,7 +87,7 @@ static int cfgElementFind( cfgFile* cfg, const char* name )
 	for (i=0;i<NUM_CACHED_SECTIONS;i++)
 	{
 		debuglog("              : last_section = '%s', last_section_offs = %i\n", last_section[i], last_section_offs[i]);
-		if (stricmp( name, last_section[i] )==0)
+		if (strcasecmp( name, last_section[i] )==0)
 		{
 			debuglog("              : cached!'%s' [0x%X]\n", last_section[i], last_section_offs[i]);
 			fileSeek( cfg, last_section_offs[i] );
@@ -105,7 +105,7 @@ static int cfgElementFind( cfgFile* cfg, const char* name )
 		char section[64];
 		if (sscanf( line, "\\s[%s]", section )==1)
 		{
-			if (stricmp( section, name )==0)
+			if (strcasecmp( section, name )==0)
 			{
 				last_section_idx = (last_section_idx+1)%NUM_CACHED_SECTIONS;
 				strcpy( last_section[last_section_idx], section );
@@ -197,7 +197,7 @@ const char* default_value_str = "0";
 
 float	cfgGetFloat( cfgFile* cfg, const char* section, const char* element, float default_value )
 {
-	char* ret = cfgGetString( cfg, section, element, default_value_str );
+	const char* ret = cfgGetString( cfg, section, element, default_value_str );
 	debuglog("cfgGetFloat: '%s' (%p)\n", ret, ret);
 	if (ret==default_value_str)
 		return default_value;
@@ -207,11 +207,12 @@ float	cfgGetFloat( cfgFile* cfg, const char* section, const char* element, float
 
 int		cfgGetInt( cfgFile* cfg, const char* section, const char* element, int default_value )
 {
-	char* ret = cfgGetString( cfg, section, element, default_value_str );
+	const char* ret = cfgGetString( cfg, section, element, default_value_str );
 	if (ret==default_value_str)
 		return default_value;
-	else
-		return atoi(ret);
+	while (*ret == ' ' || (*ret >= '\t' && *ret <= '\r'))
+		ret++;
+	return __atoi(&ret, 0);
 }
 /*
 int		cfgGetFixed( cfgFile* cfg, const char* section, const char* element, int default_value, int base )
@@ -267,7 +268,7 @@ float*	cfgGetFloatv( cfgFile* cfg, const char* section, const char* element, flo
 */
 int*	cfgGetIntv( cfgFile* cfg, const char* section, const char* element, int default_value[], int* sz )
 {
-	char* ret = cfgGetString( cfg, section, element, default_value_str );
+	const char* ret = cfgGetString( cfg, section, element, default_value_str );
 	debuglog("cfgGetIntv: '%s' (%p)\n", ret, ret);
 	if (ret==default_value_str)
 		return default_value;
@@ -353,7 +354,7 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 		char lvalue[128];
 		if (sscanf(line,"%s\\*=%s", name, lvalue)==2)
 		{
-			if (stricmp( name, element )==0)
+			if (strcasecmp( name, element )==0)
 			{
 				if (strcmp( value, lvalue )==0)
 				{

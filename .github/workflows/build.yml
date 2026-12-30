@@ -1,0 +1,20 @@
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build plugins
+        run: make -C src lite full
+      - uses: actions/upload-artifact@v4
+        with:
+          name: joysens
+          path: |
+            src/joysens.prx
+            src/joysens_lite.prx
+          if-no-files-found: error

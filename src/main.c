@@ -733,43 +733,43 @@ __attribute ((__noinline__)) int map_button( char* str )
 {
 	if (!str || *str==0) return 0;
 
-	if (strnicmp(str,"START",5)==0)
+	if (strncasecmp(str,"START",5)==0)
 		return PSP_CTRL_START;
-	if (strnicmp(str,"SELECT",6)==0)
+	if (strncasecmp(str,"SELECT",6)==0)
 		return PSP_CTRL_SELECT;
 	
-	if (strnicmp(str,"RTRIGGER",8)==0)
+	if (strncasecmp(str,"RTRIGGER",8)==0)
 		return PSP_CTRL_RTRIGGER;
-	if (strnicmp(str,"LTRIGGER",8)==0)
+	if (strncasecmp(str,"LTRIGGER",8)==0)
 		return PSP_CTRL_LTRIGGER;
 	
-	if (strnicmp(str,"CROSS",5)==0)
+	if (strncasecmp(str,"CROSS",5)==0)
 		return PSP_CTRL_CROSS;
-	if (strnicmp(str,"SQUARE",6)==0)
+	if (strncasecmp(str,"SQUARE",6)==0)
 		return PSP_CTRL_SQUARE;
-	if (strnicmp(str,"CIRCLE",6)==0)
+	if (strncasecmp(str,"CIRCLE",6)==0)
 		return PSP_CTRL_CIRCLE;
-	if (strnicmp(str,"TRIANGLE",8)==0)
+	if (strncasecmp(str,"TRIANGLE",8)==0)
 		return PSP_CTRL_TRIANGLE;
 	
-	if (strnicmp(str,"LEFT",4)==0)
+	if (strncasecmp(str,"LEFT",4)==0)
 		return PSP_CTRL_LEFT;
-	if (strnicmp(str,"RIGHT",5)==0)
+	if (strncasecmp(str,"RIGHT",5)==0)
 		return PSP_CTRL_RIGHT;
-	if (strnicmp(str,"UP",2)==0)
+	if (strncasecmp(str,"UP",2)==0)
 		return PSP_CTRL_UP;
-	if (strnicmp(str,"DOWN",4)==0)
+	if (strncasecmp(str,"DOWN",4)==0)
 		return PSP_CTRL_DOWN;
 	
-	if (strnicmp(str,"SCREEN",6)==0)
+	if (strncasecmp(str,"SCREEN",6)==0)
 		return PSP_CTRL_SCREEN;
 	
-	if (strnicmp(str,"VOLUP",5)==0)
+	if (strncasecmp(str,"VOLUP",5)==0)
 		return PSP_CTRL_VOLUP;
-	if (strnicmp(str,"VOLDOWN",7)==0)
+	if (strncasecmp(str,"VOLDOWN",7)==0)
 		return PSP_CTRL_VOLDOWN;
 	
-	if (strnicmp(str,"NOTE",4)==0)
+	if (strncasecmp(str,"NOTE",4)==0)
 		return PSP_CTRL_NOTE;
 
 	return 0;
@@ -844,12 +844,15 @@ int load_config()
 		g_settings.max_x		= (max[0]<-128?-128:(max[0]>127?127:max[0]));
 		g_settings.max_y		= (max[1]<-128?-128:(max[1]>127?127:max[1]));
 	}
+	int default_modes[7];
+	for (int i = 0; i < 7; i++)
+		default_modes[i] = g_settings.remapmodes[i];
 	count = g_settings.num_remapmodes;
-	int *modes				= cfgGetIntv( g_config, g_executable, "remapmodes",		cfgGetIntv( g_config, "SETTINGS", "remapmodes", g_settings.remapmodes, &count ), &count );
+	int *modes				= cfgGetIntv( g_config, g_executable, "remapmodes",		cfgGetIntv( g_config, "SETTINGS", "remapmodes", default_modes, &count ), &count );
 	if (modes && count>0)
 	{
 		int i = 0;
-		g_settings.num_remapmodes = count;
+		g_settings.num_remapmodes = count < 7 ? count : 7;
 		while (i < g_settings.num_remapmodes)
 		{
 			g_settings.remapmodes[i]	=  modes[i];
@@ -952,10 +955,20 @@ int main_thread(SceSize args, void *argp)
 	//debuglog("\n");
 	debuglog("Hooking ctrl functions...\n");
 	int ret = 0;
-	ret |= hook_function( (unsigned int*) sceCtrlReadBufferPositive, ctrl_hook_func, &g_ctrl_common );
-	ret |= hook_function( (unsigned int*) sceCtrlPeekBufferPositive, ctrl_hook_func, &g_ctrl_common );
-	ret |= hook_function( (unsigned int*) sceCtrlReadBufferNegative, ctrl_hook_func, &g_ctrl_common );
-	ret |= hook_function( (unsigned int*) sceCtrlPeekBufferNegative, ctrl_hook_func, &g_ctrl_common );
+	unsigned int original;
+	int hook_ret;
+	hook_ret = hook_function( (unsigned int*) sceCtrlReadBufferPositive, ctrl_hook_func, &original );
+	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
+	ret |= hook_ret;
+	hook_ret = hook_function( (unsigned int*) sceCtrlPeekBufferPositive, ctrl_hook_func, &original );
+	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
+	ret |= hook_ret;
+	hook_ret = hook_function( (unsigned int*) sceCtrlReadBufferNegative, ctrl_hook_func, &original );
+	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
+	ret |= hook_ret;
+	hook_ret = hook_function( (unsigned int*) sceCtrlPeekBufferNegative, ctrl_hook_func, &original );
+	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
+	ret |= hook_ret;
 	if (ret)
 	{
 		debuglog("Could not hook controller functions\n");
@@ -963,7 +976,8 @@ int main_thread(SceSize args, void *argp)
 
 	#ifndef JOYSENS_LITE
 	debuglog("\nHooking sceDisplaySetFrameBuf...\n");
-	ret = hook_function( (unsigned int*) sceDisplaySetFrameBuf, setframebuf_hook_func, &g_setframebuf );
+	ret = hook_function( (unsigned int*) sceDisplaySetFrameBuf, setframebuf_hook_func, &original );
+	if (!ret) g_setframebuf = (int (*)(int, void *, int, int, int)) original;
 	if (ret)
 	{
 		debuglog("Could not hook setframebuf function\n");

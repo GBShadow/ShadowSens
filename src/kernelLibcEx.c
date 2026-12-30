@@ -135,11 +135,11 @@ char* ftoa( float f, int precision )
 }
 
 
-int __atoi( char** s, int max )
+int __atoi( const char** s, int max )
 {
 	if (!s) return 0;
 	if (max==0) max--;
-	char* str = *s;
+	const char* str = *s;
 	if (!str || *str==0) return 0;
 	
 	int sign = 1;
@@ -159,12 +159,12 @@ int __atoi( char** s, int max )
 	return val*sign;
 }
 
-void __atof2( char** s, int* value, int* exp )
+void __atof2( const char** s, int* value, int* exp )
 {
 	*value = 0;
 	*exp = 0;
 	if (!s) return;
-	char* str = *s;
+	const char* str = *s;
 	if (!str || *str==0) return;
 	
 	int sign = 1;
@@ -201,10 +201,10 @@ void __atof2( char** s, int* value, int* exp )
 	*s = str;
 }
 
-float __atof( char** s )
+float __atof( const char** s )
 {
 	if (!s) return 0.0f;
-	char* str = *s;
+	const char* str = *s;
 	if (!str || *str==0) return 0.0f;
 	float mag = 10.f;
 	int val = 0;
@@ -232,7 +232,7 @@ float __atof( char** s )
 
 float atof( const char* str )
 {
-	char* s = str;
+	const char* s = str;
 	return __atof( &s );
 }
 
