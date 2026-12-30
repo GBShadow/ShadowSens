@@ -19,6 +19,7 @@ __attribute ((__noinline__)) static char* readLine( cfgFile* file )
 	static char line[LINE_SIZE];
 	int i = 0;
 	int fpos = 0;
+	int overflow = 0;
 	do
 	{
 		if (bufferSize==0)
@@ -28,16 +29,23 @@ __attribute ((__noinline__)) static char* readLine( cfgFile* file )
 			file->fpos = sceIoLseek32( file->fd, 0, SEEK_CUR );
 			bufferSize = sceIoRead( file->fd, buffer, BUFFER_SIZE );
 			if (bufferSize<=0)
-				return 0;
+			{
+				file->fpos += fpos;
+				if (!i && !overflow) return 0;
+				line[overflow ? 0 : i] = 0;
+				return line;
+			}
 		}
-		while (bufferSize>0 && i<LINE_SIZE-1 && buffer[bufferPos]!='\n' && buffer[bufferPos]!='\r')
+		while (bufferSize>0 && buffer[bufferPos]!='\n' && buffer[bufferPos]!='\r')
 		{
-			line[i++] = buffer[bufferPos++];
+			if (i<LINE_SIZE-1) line[i++] = buffer[bufferPos];
+			else overflow = 1;
+			bufferPos++;
 			bufferSize--;
 			fpos++;
 		}
 	}
-	while (i<LINE_SIZE-1 && buffer[bufferPos]!='\n' && buffer[bufferPos]!='\r');
+	while (bufferSize==0);
 
 	if (bufferSize>0 && buffer[bufferPos]=='\r')
 	{
@@ -52,7 +60,7 @@ __attribute ((__noinline__)) static char* readLine( cfgFile* file )
 		fpos++;
 	}
 	file->fpos += fpos;
-	line[i] = 0;
+	line[overflow ? 0 : i] = 0;
 	return line;
 }
 
@@ -300,11 +308,11 @@ int*	cfgGetIntv( cfgFile* cfg, const char* section, const char* element, int def
 	int i = 0;
 	if (*ret=='<' || *ret=='(' || *ret=='[')
 		ret++;
-	while (*ret && *ret!='\n' && *ret!='>' && *ret!=')' && *ret!=']' && i++ < 16)
+	while (*ret && *ret!='\n' && *ret!='>' && *ret!=')' && *ret!=']' && i < 16)
 	{
 		while (*ret==' ' || *ret=='\t')
 			ret++;
-		iretv[i-1] = __atoi( &ret, 0 );
+		iretv[i++] = __atoi( &ret, 0 );
 		debuglog("         : retv[%i] = '%i'\n", i-1, iretv[i-1]);
 		int sep = 0;
 		while (*ret==' ' || *ret=='\t' || *ret==',' || *ret==';')

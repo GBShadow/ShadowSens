@@ -34,6 +34,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | :--- | :--- | :--- | :--- |
 | `ERR-001` | [Build com PSPSDK atual falha em código C legado](./erros/ERR-001-build-pspdev-atual.md) | 2026-12-30 | `ERR-001-build-pspdev-atual.md` |
 | `ERR-002` | [Leitura de INI sobrescreve memória com nomes longos](./erros/ERR-002-leitura-ini-nomes-longos.md) | 2026-12-30 | `ERR-002-leitura-ini-nomes-longos.md` |
+| `ERR-003` | [Linhas longas geram entradas falsas e listas informam tamanho incorreto](./erros/ERR-003-linhas-e-listas-ini.md) | 2026-12-30 | `ERR-003-linhas-e-listas-ini.md` |
 
 ---
 

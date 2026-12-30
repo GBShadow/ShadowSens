@@ -42,12 +42,28 @@ int main(int argc, char **argv) {
     file = fopen(argv[1], "wb");
     if (!file) return 2;
     fprintf(file, "[%s]\nwrong = 1\n[SETTINGS]\n%s = wrong\nvalid = 42\n%s = boundary\n", long_name, long_name, prefix);
+    for (int i = 0; i < 127; ++i) fputc('x', file);
+    fprintf(file, "phantom = invalid\nmodes = 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\nfinal = 99");
     fclose(file);
     config = cfgOpen(argv[1]);
     if (!config) return 2;
     require_string(cfgGetString(config, prefix, "wrong", "missing"), "missing", "oversized section");
     require_string(cfgGetString(config, "SETTINGS", prefix, "missing"), "boundary", "oversized key and 63-character boundary");
     require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "42", "valid entry after oversized input");
+    require_string(cfgGetString(config, "SETTINGS", "phantom", "missing"), "missing", "overlong line must not become another entry");
+    require_string(cfgGetString(config, "SETTINGS", "final", "missing"), "99", "final line without newline");
+    {
+        int count = 0;
+        int fallback[] = { 99 };
+        int *values = cfgGetIntv(config, "SETTINGS", "modes", fallback, &count);
+        if (count != 16 || values[0] != 0 || values[15] != 15) {
+            fprintf(stderr, "FAIL bounded integer vector: count %d\n", count);
+            return 1;
+        }
+    }
+    if (cfgSetString(config, "SETTINGS", "valid", "43") != 0) return 1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "43", "saved entry");
+    require_string(cfgGetString(config, "SETTINGS", "final", "missing"), "99", "final entry after save");
     puts("PASS config read regression");
     return 0;
 }
