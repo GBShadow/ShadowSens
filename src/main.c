@@ -108,6 +108,11 @@ static int g_thresholddownbtn = 0;
 
 static char g_calibrate = 0;
 static char g_info = 0;
+static CtrlHookSet g_ctrl_hooks;
+#ifndef JOYSENS_LITE
+static HookRecord g_framebuf_hook;
+static volatile int g_init_error = 0;
+#endif
 static char g_quit = 0;
 static char g_savesettings = 0;
 #if !defined(JOYSENS_LITE) && defined(CONFIG) && !defined(CONFIG_NOSAVE)
@@ -664,12 +669,12 @@ int setframebuf_hook_func(int unk, void* addr, int width, int psm, int sync)
 	//sprintf(debugcur,"Hooked sceDisplaySetFrameBuf( %i, %p, %i, %i, %i )\n", unk, addr, width, psm, sync);
 	dbgprint( debugmsg, addr, width, psm );
 	#if defined(CONFIG) && !defined(CONFIG_NOSAVE)
-	if (!g_info && !g_save_error) DEBUG_RESET();
+	if (!g_info && !g_save_error && !g_init_error) DEBUG_RESET();
 	#else
-	if (!g_info) DEBUG_RESET();
+	if (!g_info && !g_init_error) DEBUG_RESET();
 	#endif
 	
-	return g_setframebuf(unk, addr, width, psm, sync);
+	return g_setframebuf ? g_setframebuf(unk, addr, width, psm, sync) : 0;
 }
 #endif // JOYSENS_LITE
 
@@ -859,41 +864,41 @@ int load_config()
 
 int main_thread(SceSize args, void *argp)
 {
+	const unsigned int* ctrl_jumps[4];
 	sceKernelDelayThread(10000);
 	//debuglog("\n");
 	debuglog("Hooking ctrl functions...\n");
-	int ret = 0;
-	unsigned int original;
-	int hook_ret;
-	hook_ret = hook_function( (unsigned int*) sceCtrlReadBufferPositive, ctrl_hook_func, &original );
-	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
-	ret |= hook_ret;
-	hook_ret = hook_function( (unsigned int*) sceCtrlPeekBufferPositive, ctrl_hook_func, &original );
-	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
-	ret |= hook_ret;
-	hook_ret = hook_function( (unsigned int*) sceCtrlReadBufferNegative, ctrl_hook_func, &original );
-	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
-	ret |= hook_ret;
-	hook_ret = hook_function( (unsigned int*) sceCtrlPeekBufferNegative, ctrl_hook_func, &original );
-	if (!hook_ret) g_ctrl_common = (int (*)(SceCtrlData *, int, int, int)) original;
-	ret |= hook_ret;
-	if (ret)
+	ctrl_jumps[0] = (const unsigned int*)sceCtrlReadBufferPositive;
+	ctrl_jumps[1] = (const unsigned int*)sceCtrlPeekBufferPositive;
+	ctrl_jumps[2] = (const unsigned int*)sceCtrlReadBufferNegative;
+	ctrl_jumps[3] = (const unsigned int*)sceCtrlPeekBufferNegative;
+	if (hook_install_ctrl(ctrl_jumps, ctrl_hook_func, &g_ctrl_hooks, (void**)&g_ctrl_common) != 0)
 	{
 		debuglog("Could not hook controller functions\n");
+		#ifndef JOYSENS_LITE
+		if (hook_install_single((const unsigned int*)sceDisplaySetFrameBuf, setframebuf_hook_func, &g_framebuf_hook, (void**)&g_setframebuf) == 0)
+		{
+			int ticks;
+			g_init_error = 1;
+			DEBUG_RESET();
+			DEBUG_PRINTF("%s", initErrorMessage(1));
+			for (ticks = 0; ticks < 50 && !g_quit; ticks++)
+				sceKernelDelayThread(100000);
+			g_init_error = 0;
+			DEBUG_RESET();
+			hook_uninstall_single(&g_framebuf_hook, (void**)&g_setframebuf);
+		}
+		#endif
+		return -1;
 	}
 
 	#ifndef JOYSENS_LITE
 	debuglog("\nHooking sceDisplaySetFrameBuf...\n");
-	ret = hook_function( (unsigned int*) sceDisplaySetFrameBuf, setframebuf_hook_func, &original );
-	if (!ret) g_setframebuf = (int (*)(int, void *, int, int, int)) original;
-	if (ret)
+	if (hook_install_single((const unsigned int*)sceDisplaySetFrameBuf, setframebuf_hook_func, &g_framebuf_hook, (void**)&g_setframebuf) != 0)
 	{
 		debuglog("Could not hook setframebuf function\n");
 	}
 	#endif // JOYSENS_LITE
-
-	sceKernelDcacheWritebackInvalidateAll();
-	sceKernelIcacheInvalidateAll();
 
 	#ifdef CONFIG
 	debuglog("\nLoading configuration...\n");
@@ -907,8 +912,12 @@ int main_thread(SceSize args, void *argp)
 		sceKernelDelayThread(100000);
 		if (g_savesettings)
 		{
+			JoySettings snapshot;
+			int intc = pspSdkDisableInterrupts();
+			snapshot = g_settings;
 			g_savesettings = 0;
-			g_save_error = saveSettings(g_config, g_executable, &g_settings) != 0;
+			pspSdkEnableInterrupts(intc);
+			g_save_error = saveSettings(g_config, g_executable, &snapshot) != 0;
 		}
 	}
 	#endif
@@ -998,11 +1007,15 @@ int module_start(SceSize args, void *argp)
 	}
 	debuglog("executable: %s\n", g_executable);
 	
-	if (stristr(g_executable,"PSPLINK")!=0)
+	if (g_executable && stristr(g_executable,"PSPLINK")!=0)
 	{
 		debuglog("\nQuitting... this plugin will not start in PSPLink");
 		return 0;
 	}
+	//////////// edited by neur0n /////////////
+	higher_fw_flag = (sceKernelDevkitVersion() > 0x06000000) ? 1 : 0;
+	///////////////////////////////////////////
+
 	debuglog("\n<-------------------------------------------------------------------->");
 	debuglog("\nCreating thread...");
 	thid = sceKernelCreateThread("JoySens", main_thread, 0x18, 4*1024, 0, NULL);
@@ -1014,12 +1027,6 @@ int module_start(SceSize args, void *argp)
 	}
 	else
 		debuglog("failed!\n");
-
-	//////////// edited by neur0n /////////////
-	if( sceKernelDevkitVersion() > 0x06000000)
-		higher_fw_flag = 1;
-
-	///////////////////////////////////////////
 	
 	return 0;
 }
@@ -1029,6 +1036,10 @@ int module_stop(SceSize args, void *argp)
 {
 	debuglog("\nStopping module...\n");
 	g_quit = 1;
+	hook_uninstall_ctrl(&g_ctrl_hooks, (void**)&g_ctrl_common);
+	#ifndef JOYSENS_LITE
+	hook_uninstall_single(&g_framebuf_hook, (void**)&g_setframebuf);
+	#endif
 	return 0;
 }
 
@@ -1037,5 +1048,9 @@ int module_reboot_before(SceSize args, void *argp)
 {
 	debuglog("\nReboot module...\n");
 	g_quit = 1;
+	hook_uninstall_ctrl(&g_ctrl_hooks, (void**)&g_ctrl_common);
+	#ifndef JOYSENS_LITE
+	hook_uninstall_single(&g_framebuf_hook, (void**)&g_setframebuf);
+	#endif
 	return 0;
 }

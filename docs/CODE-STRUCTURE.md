@@ -6,6 +6,7 @@
 - `src/config.c`: leitura e gravação do INI.
 - `src/save_config.c` e `src/save_config.h`: sequência de gravação dos ajustes e mensagem de erro exibida pelo painel.
 - `src/panel.c` e `src/panel.h`: validação de framebuffer, renderização limitada e mensagens do painel (apenas variante full).
+- `src/hook.c` e `src/hook.h`: validação MIPS, instalação em duas fases e reversão dos hooks de controle e display.
 - `tests/host/`: testes no computador com I/O PSP simulado.
 
 > Este mapa orienta humanos e agentes de IA sobre a responsabilidade de cada diretório e as fronteiras arquiteturais do projeto. Mantenha este arquivo sincronizado sempre que criar novos módulos.
