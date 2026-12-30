@@ -1,4 +1,4 @@
-# 🧭 Índice de Conhecimento e Governança — joysens
+# 🧭 Índice de Conhecimento e Governança — ShadowSens
 
 Este documento é o catálogo central de governança, arquitetura e histórico deste repositório.
 Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consultar e alimentar as tabelas abaixo.
@@ -33,6 +33,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | ID | Sintoma / Título | Data | Arquivo |
 | :--- | :--- | :--- | :--- |
 | `ERR-001` | [Build com PSPSDK atual falha em código C legado](./erros/ERR-001-build-pspdev-atual.md) | 2026-12-30 | `ERR-001-build-pspdev-atual.md` |
+| `ERR-002` | [Leitura de INI sobrescreve memória com nomes longos](./erros/ERR-002-leitura-ini-nomes-longos.md) | 2026-12-30 | `ERR-002-leitura-ini-nomes-longos.md` |
 
 ---
 
@@ -47,6 +48,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 
 | ID | Título / Padrão | Transferível | Arquivo |
 | :--- | :--- | :--- | :--- |
+| `APR-001` | [Limites do PPSSPP para plugins de kernel](./aprendizados/APR-001-validacao-emulador-psp.md) | universal | `APR-001-validacao-emulador-psp.md` |
 
 ---
 

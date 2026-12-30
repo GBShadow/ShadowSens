@@ -78,6 +78,30 @@ static char last_section[NUM_CACHED_SECTIONS][64] = { { 0 } };
 static int  last_section_offs[NUM_CACHED_SECTIONS] = { 0 };
 static int	last_section_idx = 0;
 
+static int isSectionLine(const char* line)
+{
+	while (*line==' ' || *line=='\t') line++;
+	return *line=='[';
+}
+
+static int sectionNameFits(const char* line)
+{
+	const char* end;
+	while (*line==' ' || *line=='\t') line++;
+	if (*line++!='[') return 0;
+	end = strchr(line, ']');
+	return end && end > line && end-line < 64;
+}
+
+static int elementNameFits(const char* line)
+{
+	const char* start;
+	while (*line==' ' || *line=='\t') line++;
+	start = line;
+	while (*line && *line!=' ' && *line!='\t' && *line!='=') line++;
+	return line > start && line-start < 64;
+}
+
 static int cfgElementFind( cfgFile* cfg, const char* name )
 {
 	if (cfg == 0) return 0;
@@ -103,7 +127,7 @@ static int cfgElementFind( cfgFile* cfg, const char* name )
 	while ((line=readLine( cfg ))!=0)
 	{
 		char section[64];
-		if (sscanf( line, "\\s[%s]", section )==1)
+		if (sectionNameFits(line) && sscanf( line, "\\s[%63s]", section )==1)
 		{
 			if (strcasecmp( section, name )==0)
 			{
@@ -170,14 +194,14 @@ __attribute ((__noinline__)) char*	cfgGetString( cfgFile* cfg, const char* secti
 	int len = strlen(element)+1;
 	while((line=readLine(cfg))!=0)
 	{
-		if (sscanf(line,"\\s[%s]", name)==1)
+		if (isSectionLine(line))
 		{
 			debuglog("            : end of section reached.\n");
 			break;
 		}
 		
 		line = strtok( line, ";#" );
-		if (line && sscanf(line,"%s\\*=%s", name, value)==2)
+		if (line && elementNameFits(line) && sscanf(line,"%63s\\*=%127s", name, value)==2)
 		{
 			debuglog("            : '%s' -> '%s'\n", name, value);
 			if (strncasecmp( name, element, len )==0)
@@ -345,14 +369,14 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 			fpos = cfg->fpos;
 			continue;
 		}
-		if (sscanf(line,"\\s[%s]", name)==1)
+		if (isSectionLine(line))
 		{
 			break;
 		}
 		
 		line = strtok( line, ";#" );
 		char lvalue[128];
-		if (sscanf(line,"%s\\*=%s", name, lvalue)==2)
+		if (line && elementNameFits(line) && sscanf(line,"%63s\\*=%127s", name, lvalue)==2)
 		{
 			if (strcasecmp( name, element )==0)
 			{
