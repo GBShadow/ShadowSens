@@ -36,6 +36,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `ERR-002` | [Leitura de INI sobrescreve memória com nomes longos](./erros/ERR-002-leitura-ini-nomes-longos.md) | 2026-12-30 | `ERR-002-leitura-ini-nomes-longos.md` |
 | `ERR-003` | [Linhas longas geram entradas falsas e listas informam tamanho incorreto](./erros/ERR-003-linhas-e-listas-ini.md) | 2026-12-30 | `ERR-003-linhas-e-listas-ini.md` |
 | `ERR-004` | [Estado obsoleto e falhas de validação na configuração](./erros/ERR-004-cache-numeros-e-arquivos-ini.md) | 2026-12-30 | `ERR-004-cache-numeros-e-arquivos-ini.md` |
+| `ERR-005` | [Falha de leitura de INI interpretada como fim de arquivo](./erros/ERR-005-falha-leitura-parcial-ini.md) | 2026-12-30 | `ERR-005-falha-leitura-parcial-ini.md` |
 
 ---
 

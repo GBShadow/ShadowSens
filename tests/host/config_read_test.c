@@ -9,6 +9,8 @@
 
 static int open_count;
 static int fail_open;
+static int fail_read_after = -1;
+static int fail_seek;
 int sceIoOpen(const char *path, int flags, int mode) {
     (void)flags; (void)mode;
     if (fail_open) return -1;
@@ -17,9 +19,16 @@ int sceIoOpen(const char *path, int flags, int mode) {
     return fd;
 }
 int sceIoClose(int fd) { int result = _close(fd); if (!result) open_count--; return result; }
-int sceIoRead(int fd, void *buffer, int size) { return _read(fd, buffer, size); }
+int sceIoRead(int fd, void *buffer, int size) {
+    if (fail_read_after == 0) return -1;
+    if (fail_read_after > 0) {
+        if (size > fail_read_after) size = fail_read_after;
+        fail_read_after -= size;
+    }
+    return _read(fd, buffer, size);
+}
 int sceIoWrite(int fd, const void *buffer, int size) { return _write(fd, buffer, size); }
-int sceIoLseek32(int fd, int offset, int origin) { return (int)_lseek(fd, offset, origin); }
+int sceIoLseek32(int fd, int offset, int origin) { return fail_seek ? -1 : (int)_lseek(fd, offset, origin); }
 
 static void require_string(const char *actual, const char *expected, const char *name) {
     if (!actual || strcmp(actual, expected) != 0) {
@@ -94,6 +103,21 @@ int main(int argc, char **argv) {
     config = cfgOpen(argv[1]);
     if (!config) return 2;
     require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "reopen after file replacement");
+    fail_read_after = 20;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "missing", "read error must not return partial value");
+    fail_read_after = 20;
+    if (cfgSetString(config, "SETTINGS", "valid", "damaged") != -1) {
+        fprintf(stderr, "FAIL save after read error\n"); return 1;
+    }
+    fail_read_after = -1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "read after transient error");
+    fail_seek = 1;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "missing", "failed seek default");
+    if (cfgSetString(config, "SETTINGS", "valid", "damaged") != -1) {
+        fprintf(stderr, "FAIL save after seek error\n"); return 1;
+    }
+    fail_seek = 0;
+    require_string(cfgGetString(config, "SETTINGS", "valid", "missing"), "fresh", "read after seek error");
     puts("PASS config read regression");
     return 0;
 }

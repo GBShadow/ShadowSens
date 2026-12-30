@@ -14,6 +14,7 @@
 static char buffer[BUFFER_SIZE];
 static int bufferSize = 0;
 static int bufferPos = 0;
+static int readError = 0;
 
 __attribute ((__noinline__)) static char* readLine( cfgFile* file )
 {
@@ -21,6 +22,7 @@ __attribute ((__noinline__)) static char* readLine( cfgFile* file )
 	int i = 0;
 	int fpos = 0;
 	int overflow = 0;
+	if (readError) return 0;
 	do
 	{
 		if (bufferSize==0)
@@ -28,7 +30,9 @@ __attribute ((__noinline__)) static char* readLine( cfgFile* file )
 			bufferPos = 0;
 			fpos = 0;
 			file->fpos = sceIoLseek32( file->fd, 0, SEEK_CUR );
+			if (file->fpos < 0) { readError = 1; return 0; }
 			bufferSize = sceIoRead( file->fd, buffer, BUFFER_SIZE );
+			if (bufferSize < 0) { bufferSize = 0; readError = 1; return 0; }
 			if (bufferSize<=0)
 			{
 				file->fpos += fpos;
@@ -73,11 +77,12 @@ static void fileSeek( cfgFile* file, int offs )
 		bufferPos = offs - (file->fpos - bufferPos);
 		bufferSize = (file->fpos + bufferSize) - offs;
 		file->fpos = offs;
-		sceIoLseek32( file->fd, offs+bufferSize, SEEK_SET );
+		if (sceIoLseek32( file->fd, offs+bufferSize, SEEK_SET ) < 0) readError = 1;
 		debuglog("        : buffer rewind! bufferPos = %i, bufferSize = %i\n", bufferPos, bufferSize);
 		return;
 	}
 	file->fpos = sceIoLseek32( file->fd, offs, SEEK_SET );
+	if (file->fpos < 0) readError = 1;
 	bufferPos = 0;
 	bufferSize = 0;
 }
@@ -89,6 +94,7 @@ static int	last_section_idx = 0;
 
 static void resetReadState(void)
 {
+	readError = 0;
 	bufferSize = 0;
 	bufferPos = 0;
 	memset(last_section, 0, sizeof(last_section));
@@ -387,6 +393,7 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 
 	if (!cfgElementFind( cfg, section ))
 	{
+		if (readError) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 		debuglog("            : section not found, appending to file.\n");
 		if (strchr(value,' ')!=0)
 		{
@@ -448,6 +455,7 @@ __attribute ((__noinline__)) int		cfgSetString( cfgFile* cfg, const char* sectio
 		fpos = cfg->fpos;
 		lastfpos = fpos;
 	}
+	if (readError) { sceIoClose(cfg->fd); resetReadState(); return -1; }
 
 	if (strchr(value,' ')!=0)
 	{
