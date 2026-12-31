@@ -136,15 +136,6 @@ static void test_draw_and_bounds(void) {
         require_eq_int((int)(px[2 * 1024 + 2] == 0xFFFFFFFFU), 1, "32bpp stride 1024 pixel");
         require_eq_int((int)(px[3 * 1024 + 3] == 0xFF000000U), 1, "32bpp stride 1024 shadow");
 
-        /* 32bpp opaque background clears empty cells and trailing line width */
-        memset(mem, 0x33, fb_bytes);
-        flushed = panelDrawTextEx("A\n", mem, 1024, 3, font, 1);
-        require_eq_size(flushed, (size_t)(2 + 9) * 1024U * 4U, "32bpp opaque flush");
-        require_eq_int((int)(px[2 * 1024 + 2] == 0xFFFFFFFFU), 1, "32bpp opaque pixel");
-        require_eq_int((int)(px[2 * 1024 + 3] == 0xFF000000U), 1, "32bpp opaque glyph bg");
-        require_eq_int((int)(px[2 * 1024 + 200] == 0xFF000000U), 1, "32bpp opaque tail cleared");
-        for (size_t k = 0; k < 128U; k++) require_eq_int(mem[fb_bytes + k], 0x5A, "32bpp opaque sentinel");
-
         /* 35 newlines wrap past row 264 back to start_y=2; max flush must stay at lowest drawn row (258+9=267) */
         char wrap_text[64];
         memset(wrap_text, '\n', 32);

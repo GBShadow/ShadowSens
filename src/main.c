@@ -46,7 +46,7 @@ static volatile int g_last_fb_psm = 0;
 static volatile int g_stale_ctrl_ticks = 0;
 extern u8 msx[];
 
-static void dbgprint_ex(const char* text, void* where, int width, int psm, int solid_bg)
+static void dbgprint(const char* text, void* where, int width, int psm)
 {
 	int needs_flush = 0;
 	unsigned int draw_addr;
@@ -54,7 +54,7 @@ static void dbgprint_ex(const char* text, void* where, int width, int psm, int s
 
 	draw_addr = panelResolveDrawAddr((unsigned int)where, width, psm, &needs_flush);
 	if (draw_addr == 0) return;
-	flush_bytes = panelDrawTextEx(text, (void*)draw_addr, width, psm, msx, solid_bg);
+	flush_bytes = panelDrawText(text, (void*)draw_addr, width, psm, msx);
 	if (needs_flush && flush_bytes > 0)
 		sceKernelDcacheWritebackRange((void*)draw_addr, flush_bytes);
 }
@@ -136,7 +136,7 @@ void adjust_values(SceCtrlData *pad_data, int count, int neg)
 
 #ifndef JOYSENS_LITE
 	if (ctrl_snap[0] != '\0')
-		dbgprint_ex(ctrl_snap, (void*)fb_addr, fb_w, fb_psm, 1);
+		dbgprint(ctrl_snap, (void*)fb_addr, fb_w, fb_psm);
 #endif
 }
 
@@ -193,7 +193,7 @@ int setframebuf_hook_func(int unk, void* addr, int width, int psm, int sync)
 	pspSdkEnableInterrupts(intc);
 
 	if (snapshot[0] != '\0')
-		dbgprint_ex(snapshot, addr, width, psm, 0);
+		dbgprint(snapshot, addr, width, psm);
 	return g_setframebuf ? g_setframebuf(unk, addr, width, psm, sync) : 0;
 }
 #endif
