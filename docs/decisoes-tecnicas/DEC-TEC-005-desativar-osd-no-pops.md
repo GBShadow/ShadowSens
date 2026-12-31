@@ -2,7 +2,8 @@
 id: DEC-TEC-005
 title: Desativar overlay OSD no modo POPS preservando analogico e salvamento
 date: 2026-12-30
-status: vigente
+status: superada
+superseded_by: DEC-TEC-006
 evidence: verificado
 source_refs:
   - repo: joysens
