@@ -78,6 +78,14 @@ static void test_framebuf_validation(void) {
         require_eq_int(panelStepTtl(&ttl, 1, 0), 1, "pinned keeps ttl");
         require_eq_int(ttl, 5, "pinned does not decrement ttl");
     }
+    /* Static-buffer fallback trigger logic (POPS gameplay & HOME) */
+    require_eq_int(panelShouldDrawFromCtrl(0, 1, 10, 1), 0, "ctrl draw requires valid fb");
+    require_eq_int(panelShouldDrawFromCtrl(1, 0, 10, 1), 0, "ctrl draw requires active");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 1, 1), 0, "ctrl draw skips normal 60Hz apps");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 2, 1), 0, "ctrl draw skips double-polled frame");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 3, 1), 1, "ctrl draw triggers on text change after 3 ticks");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 3, 0), 0, "ctrl draw waits for 4 ticks if unchanged");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 4, 0), 1, "ctrl draw refreshes every 4 stale ticks");
 }
 
 static void test_draw_and_bounds(void) {
@@ -126,7 +134,16 @@ static void test_draw_and_bounds(void) {
         require_eq_size(flushed, (size_t)(2 + 9) * 1024U * 4U, "32bpp width 1024 flush");
         unsigned int *px = (unsigned int *)mem;
         require_eq_int((int)(px[2 * 1024 + 2] == 0xFFFFFFFFU), 1, "32bpp stride 1024 pixel");
-        require_eq_int((int)(px[3 * 1024 + 3] == 0U), 1, "32bpp stride 1024 shadow");
+        require_eq_int((int)(px[3 * 1024 + 3] == 0xFF000000U), 1, "32bpp stride 1024 shadow");
+
+        /* 32bpp opaque background clears empty cells and trailing line width */
+        memset(mem, 0x33, fb_bytes);
+        flushed = panelDrawTextEx("A\n", mem, 1024, 3, font, 1);
+        require_eq_size(flushed, (size_t)(2 + 9) * 1024U * 4U, "32bpp opaque flush");
+        require_eq_int((int)(px[2 * 1024 + 2] == 0xFFFFFFFFU), 1, "32bpp opaque pixel");
+        require_eq_int((int)(px[2 * 1024 + 3] == 0xFF000000U), 1, "32bpp opaque glyph bg");
+        require_eq_int((int)(px[2 * 1024 + 200] == 0xFF000000U), 1, "32bpp opaque tail cleared");
+        for (size_t k = 0; k < 128U; k++) require_eq_int(mem[fb_bytes + k], 0x5A, "32bpp opaque sentinel");
 
         /* 35 newlines wrap past row 264 back to start_y=2; max flush must stay at lowest drawn row (258+9=267) */
         char wrap_text[64];
