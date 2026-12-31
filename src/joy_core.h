@@ -88,6 +88,8 @@ typedef struct JoyRuntime
 void joySettingsInitDefault(JoySettings* settings);
 void joyButtonsInitDefault(JoyButtons* buttons);
 void joyRuntimeInit(JoyRuntime* runtime);
+const char* joySelectSection(int apitype, const char* umd_id, const char* init_filename,
+	char* out, size_t out_size);
 
 int joyMapAxis(const JoySettings* settings, int center, int min_v, int max_v, int real, int old);
 void joyProcessPad(JoySettings* settings, const JoyButtons* buttons, JoyRuntime* runtime,

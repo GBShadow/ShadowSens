@@ -350,8 +350,32 @@ static void test_buttons_variant(void) {
 #endif
 }
 
+static void test_select_section(void) {
+    char out[64];
+    const char *res;
+    res = joySelectSection(0x210, NULL, "ignored", out, sizeof(out));
+    if (!res || strcmp(res, "VSH") != 0) { fprintf(stderr, "FAIL VSH section\n"); exit(1); }
+    res = joySelectSection(0x143, NULL, "ms0:/PSP/GAME/SLUS01476/EBOOT.PBP", out, sizeof(out));
+    if (!res || strcmp(res, "POPS") != 0) { fprintf(stderr, "FAIL POPS 0x143\n"); exit(1); }
+    res = joySelectSection(0x144, NULL, "ms0:/PSP/GAME/SLUS01476/EBOOT.PBP", out, sizeof(out));
+    if (!res || strcmp(res, "POPS") != 0) { fprintf(stderr, "FAIL POPS 0x144\n"); exit(1); }
+    res = joySelectSection(0x155, NULL, "ef0:/PSP/GAME/SLUS01476/EBOOT.PBP", out, sizeof(out));
+    if (!res || strcmp(res, "POPS") != 0) { fprintf(stderr, "FAIL POPS 0x155\n"); exit(1); }
+    res = joySelectSection(0x120, "ULJM-05800", "disc0:/PSP_GAME/SYSDIR/BOOT.BIN", out, sizeof(out));
+    if (!res || strcmp(res, "ULJM-05800") != 0) { fprintf(stderr, "FAIL UMD 0x120\n"); exit(1); }
+    res = joySelectSection(0x123, "ULJM-05800", "ms0:/ISO/Monster Hunter Portable 3rd.iso", out, sizeof(out));
+    if (!res || strcmp(res, "ULJM-05800") != 0) { fprintf(stderr, "FAIL ISO 0x123\n"); exit(1); }
+    res = joySelectSection(0x125, "ULUS-10466", "ef0:/ISO/Game With Spaces.iso", out, sizeof(out));
+    if (!res || strcmp(res, "ULUS-10466") != 0) { fprintf(stderr, "FAIL ISO 0x125\n"); exit(1); }
+    res = joySelectSection(0x123, NULL, "ms0:/ISO/Monster Hunter Portable 3rd (BR) (T1.02) (www.romsportugues.com).iso", out, sizeof(out));
+    if (!res || strcmp(res, "SETTINGS") != 0) { fprintf(stderr, "FAIL long spaced ISO fallback\n"); exit(1); }
+    res = joySelectSection(0x141, NULL, "ms0:/PSP/GAME/ShadowGBA/EBOOT.PBP", out, sizeof(out));
+    if (!res || strcmp(res, "ms0:/PSP/GAME/ShadowGBA/EBOOT.PBP") != 0) { fprintf(stderr, "FAIL homebrew path\n"); exit(1); }
+}
+
 int main(int argc, char **argv) {
     if (argc != 3) return 2;
+    test_select_section();
     test_config_loading(argv[1], argv[2]);
     test_map_axis();
     test_remap_modes_and_hold();

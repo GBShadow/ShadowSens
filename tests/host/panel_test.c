@@ -37,6 +37,47 @@ static void test_framebuf_validation(void) {
     require_eq_int(panelIsValidFramebuf(0x0A000000U, 512, 3), 1, "PSP-2000+ 64MB RAM");
     require_eq_int(panelIsValidFramebuf(0x0BFFF000U, 512, 3), 0, "RAM overflow");
     require_eq_int(panelIsValidFramebuf(0x04000000U, 1024, 3), 1, "VRAM width 1024 32bpp");
+
+    /* Uncached VRAM mirror resolution & TTL behavior */
+    {
+        int needs_flush = 1;
+        unsigned int addr = panelResolveDrawAddr(0x04000000U, 512, 3, &needs_flush);
+        require_eq_int((int)(addr == 0x44000000U), 1, "VRAM cached -> uncached mirror");
+        require_eq_int(needs_flush, 0, "VRAM uncached needs no flush");
+
+        needs_flush = 1;
+        addr = panelResolveDrawAddr(0x44088000U, 512, 3, &needs_flush);
+        require_eq_int((int)(addr == 0x44088000U), 1, "VRAM already uncached");
+        require_eq_int(needs_flush, 0, "VRAM already uncached needs no flush");
+
+        needs_flush = 0;
+        addr = panelResolveDrawAddr(0x08800000U, 512, 3, &needs_flush);
+        require_eq_int((int)(addr == 0x08800000U), 1, "RAM stays cached");
+        require_eq_int(needs_flush, 1, "RAM requires cache flush");
+
+        needs_flush = 0;
+        addr = panelResolveDrawAddr(0x0A000000U, 512, 3, &needs_flush);
+        require_eq_int((int)(addr == 0x0A000000U), 1, "RAM 64MB stays cached");
+        require_eq_int(needs_flush, 1, "RAM 64MB requires cache flush");
+
+        needs_flush = 1;
+        addr = panelResolveDrawAddr(0x041FF000U, 512, 3, &needs_flush);
+        require_eq_int((int)(addr == 0U), 1, "invalid addr resolves to 0");
+        require_eq_int(needs_flush, 0, "invalid addr needs no flush");
+    }
+    {
+        int ttl = PANEL_OSD_TTL_FRAMES;
+        for (int i = 0; i < PANEL_OSD_TTL_FRAMES; i++) {
+            require_eq_int(panelStepTtl(&ttl, 0, 0), 1, "TTL active frame");
+        }
+        require_eq_int(ttl, 0, "TTL reached 0");
+        require_eq_int(panelStepTtl(&ttl, 0, 0), 0, "TTL expired");
+        require_eq_int(panelStepTtl(&ttl, 1, 0), 1, "pinned stays visible at ttl 0");
+        require_eq_int(panelStepTtl(&ttl, 0, 1), 1, "error stays visible at ttl 0");
+        ttl = 5;
+        require_eq_int(panelStepTtl(&ttl, 1, 0), 1, "pinned keeps ttl");
+        require_eq_int(ttl, 5, "pinned does not decrement ttl");
+    }
 }
 
 static void test_draw_and_bounds(void) {

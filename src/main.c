@@ -38,18 +38,20 @@ int (*g_setframebuf)(int unk, void* addr, int width, int psm, int sync);
 
 #ifndef JOYSENS_LITE
 static char debugmsg[PANEL_MSG_SIZE + 1];
+static volatile int g_osd_ttl = 0;
 extern u8 msx[];
 
 static void dbgprint(const char* text, void* where, int width, int psm)
 {
-	void* baseptr;
+	int needs_flush = 0;
+	unsigned int draw_addr;
 	size_t flush_bytes;
 
-	if (!panelIsValidFramebuf((unsigned int)where, width, psm)) return;
-	baseptr = (void*)((unsigned int)where & ~0x40000000U);
-	flush_bytes = panelDrawText(text, baseptr, width, psm, msx);
-	if (flush_bytes > 0)
-		sceKernelDcacheWritebackRange(baseptr, flush_bytes);
+	draw_addr = panelResolveDrawAddr((unsigned int)where, width, psm, &needs_flush);
+	if (draw_addr == 0) return;
+	flush_bytes = panelDrawText(text, (void*)draw_addr, width, psm, msx);
+	if (needs_flush && flush_bytes > 0)
+		sceKernelDcacheWritebackRange((void*)draw_addr, flush_bytes);
 }
 #endif
 
@@ -72,7 +74,7 @@ static volatile int g_save_error = 0;
 #endif
 
 static char* g_executable = 0;
-static char g_stringbuffer[12];
+static char g_stringbuffer[64];
 
 void adjust_values(SceCtrlData *pad_data, int count, int neg)
 {
@@ -99,6 +101,7 @@ void adjust_values(SceCtrlData *pad_data, int count, int neg)
 				g_runtime.last_real_lx, g_runtime.last_real_ly,
 				pad_data[i].Lx, pad_data[i].Ly,
 				save_err, g_init_error, show_panel, JOYSENSVERSION);
+			g_osd_ttl = show_panel ? PANEL_OSD_TTL_FRAMES : 0;
 		}
 #endif
 	}
@@ -128,14 +131,31 @@ int ctrl_hook_func(SceCtrlData *pad_data, int count, int type, int type2)
 #ifndef JOYSENS_LITE
 int setframebuf_hook_func(int unk, void* addr, int width, int psm, int sync)
 {
-	dbgprint(debugmsg, addr, width, psm);
+	char snapshot[PANEL_MSG_SIZE + 1];
+	int intc;
+	int ttl;
+	int keep_err;
+	int keep;
+
+	intc = pspSdkDisableInterrupts();
+	ttl = g_osd_ttl;
+	keep_err = g_init_error;
 #if defined(CONFIG) && !defined(CONFIG_NOSAVE)
-	if (!g_runtime.info && !g_save_error && !g_init_error)
-		panelBufReset(debugmsg, sizeof(debugmsg));
-#else
-	if (!g_runtime.info && !g_init_error)
-		panelBufReset(debugmsg, sizeof(debugmsg));
+	keep_err = keep_err || g_save_error;
 #endif
+	keep = panelStepTtl(&ttl, g_runtime.info, keep_err);
+	g_osd_ttl = ttl;
+	if (keep) {
+		memcpy(snapshot, debugmsg, sizeof(snapshot));
+		snapshot[PANEL_MSG_SIZE] = '\0';
+	} else {
+		panelBufReset(debugmsg, sizeof(debugmsg));
+		snapshot[0] = '\0';
+	}
+	pspSdkEnableInterrupts(intc);
+
+	if (snapshot[0] != '\0')
+		dbgprint(snapshot, addr, width, psm);
 	return g_setframebuf ? g_setframebuf(unk, addr, width, psm, sync) : 0;
 }
 #endif
@@ -219,50 +239,52 @@ int main_thread(SceSize args, void *argp)
 int module_start(SceSize args, void *argp)
 {
 	int thid;
+	int apitype;
+	const char* init_name;
+	char umdID[11];
 
-	debuglog("\n\napitype: %x\n", sceKernelInitApitype());
-	if (sceKernelInitApitype() <= 0x100)
+	apitype = sceKernelInitApitype();
+	debuglog("\n\napitype: %x\n", apitype);
+	if (apitype <= 0x100)
 		return 0;
+
+	init_name = sceKernelInitFileName();
+	if (init_name && stristr(init_name, "PSPLINK") != 0) {
+		debuglog("\nQuitting... this plugin will not start in PSPLink");
+		return 0;
+	}
 
 	joySettingsInitDefault(&g_settings);
 	joyButtonsInitDefault(&g_buttons);
 	joyRuntimeInit(&g_runtime);
 
-	if (sceKernelInitApitype() >= 0x210) {
-		strcpy(g_stringbuffer, "VSH");
-		g_executable = g_stringbuffer;
-	} else if (sceKernelInitApitype() == 0x143) {
-		strcpy(g_stringbuffer, "POPS");
-		g_executable = g_stringbuffer;
-	} else if (sceKernelInitApitype() == 0x120) {
-		if (sceUmdCheckMedium()) {
+	umdID[0] = '\0';
+	if (apitype == 0x120 || (apitype >= 0x123 && apitype <= 0x126)) {
+		int mounted_by_us = 0;
+		int fdUMD = sceIoOpen("disc0:/UMD_DATA.BIN", PSP_O_RDONLY, 0);
+		if (fdUMD < 0 && sceUmdCheckMedium()) {
 			sceUmdActivate(1, "disc0:");
 			sceUmdWaitDriveStat(UMD_WAITFORINIT);
-
-			int fdUMD = sceIoOpen("disc0:/UMD_DATA.BIN", PSP_O_RDONLY, 0);
-			char umdID[11];
-			if (fdUMD >= 0) {
-				sceIoRead(fdUMD, umdID, 10);
-				umdID[10] = 0;
-				sceIoClose(fdUMD);
+			mounted_by_us = 1;
+			fdUMD = sceIoOpen("disc0:/UMD_DATA.BIN", PSP_O_RDONLY, 0);
+		}
+		if (fdUMD >= 0) {
+			int nread = sceIoRead(fdUMD, umdID, 10);
+			if (nread > 0) {
+				umdID[nread] = '\0';
 			} else {
 				strcpy(umdID, "unknown");
 			}
-			sceUmdDeactivate(1, "disc0:");
-
-			debuglog("UMD ID: %s\n", umdID);
-			g_executable = g_stringbuffer;
-			strcpy(g_executable, umdID);
+			sceIoClose(fdUMD);
 		}
-	} else {
-		g_executable = sceKernelInitFileName();
+		if (mounted_by_us)
+			sceUmdDeactivate(1, "disc0:");
+		debuglog("UMD ID: %s\n", umdID);
 	}
-	debuglog("executable: %s\n", g_executable);
 
-	if (g_executable && stristr(g_executable, "PSPLINK") != 0) {
-		debuglog("\nQuitting... this plugin will not start in PSPLink");
-		return 0;
-	}
+	g_executable = (char*)joySelectSection(apitype, umdID[0] ? umdID : 0, init_name,
+		g_stringbuffer, sizeof(g_stringbuffer));
+	debuglog("executable: %s\n", g_executable);
 
 	higher_fw_flag = (sceKernelDevkitVersion() > 0x06000000) ? 1 : 0;
 

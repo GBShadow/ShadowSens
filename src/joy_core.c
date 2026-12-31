@@ -76,6 +76,42 @@ void joyRuntimeInit(JoyRuntime* runtime)
 #endif
 }
 
+const char* joySelectSection(int apitype, const char* umd_id, const char* init_filename,
+	char* out, size_t out_size)
+{
+	if (!out || out_size < 16) return 0;
+	out[0] = '\0';
+
+	if (apitype >= 0x210) {
+		strcpy(out, "VSH");
+		return out;
+	}
+	/* 0x143 = MS4 (historical), 0x144 = MS5 (PS1 on MS), 0x155 = EF5 (PS1 on ef0) */
+	if (apitype == 0x143 || apitype == 0x144 || apitype == 0x155) {
+		strcpy(out, "POPS");
+		return out;
+	}
+	/* 0x120 = UMD disc, 0x123..0x126 = UMD-EMU / Inferno ISO on ms0:/ef0: */
+	if (apitype == 0x120 || (apitype >= 0x123 && apitype <= 0x126)) {
+		if (umd_id && *umd_id) {
+			size_t len = strlen(umd_id);
+			if (len < out_size && len < 64) {
+				memcpy(out, umd_id, len + 1);
+				return out;
+			}
+		}
+	}
+	if (init_filename && *init_filename) {
+		size_t len = strlen(init_filename);
+		if (len < out_size && len < 64 && strchr(init_filename, ' ') == 0) {
+			memcpy(out, init_filename, len + 1);
+			return out;
+		}
+	}
+	strcpy(out, "SETTINGS");
+	return out;
+}
+
 int joyMapAxis(const JoySettings* settings, int center, int min_v, int max_v, int real, int old)
 {
 	int val1, val2, delta;

@@ -33,6 +33,32 @@ int panelIsValidFramebuf(unsigned int addr, int width, int psm)
 	return 0;
 }
 
+unsigned int panelResolveDrawAddr(unsigned int addr, int width, int psm, int* needs_flush)
+{
+	unsigned int base;
+	if (needs_flush) *needs_flush = 0;
+	if (!panelIsValidFramebuf(addr, width, psm)) return 0;
+
+	base = addr & ~0x40000000U;
+	if (base >= PSP_VRAM_START && base < PSP_VRAM_END) {
+		/* Hardware uncached VRAM mirror avoids stale D-cache lines conflicting with GE */
+		return base | 0x40000000U;
+	}
+	if (needs_flush) *needs_flush = 1;
+	return base;
+}
+
+int panelStepTtl(int* ttl, int pinned, int keep_error)
+{
+	if (pinned || keep_error)
+		return 1;
+	if (ttl && *ttl > 0) {
+		(*ttl)--;
+		return 1;
+	}
+	return 0;
+}
+
 size_t panelDrawText(const char* text, void* baseptr, int width, int psm, const unsigned char* font)
 {
 	int c, i, j;

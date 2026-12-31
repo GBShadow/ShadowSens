@@ -6,8 +6,11 @@
 #define PANEL_MSG_SIZE 256
 #define PANEL_SCREEN_WIDTH 480
 #define PANEL_SCREEN_HEIGHT 272
+#define PANEL_OSD_TTL_FRAMES 12
 
 int panelIsValidFramebuf(unsigned int addr, int width, int psm);
+unsigned int panelResolveDrawAddr(unsigned int addr, int width, int psm, int* needs_flush);
+int panelStepTtl(int* ttl, int pinned, int keep_error);
 size_t panelDrawText(const char* text, void* baseptr, int width, int psm, const unsigned char* font);
 void panelBufReset(char* buf, size_t size);
 size_t panelBufAppend(char* buf, size_t size, size_t used, const char* text);
