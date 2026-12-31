@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="Segoe UI, Inter, Arial, sans-serif">
+  <rect width="760" height="420" rx="12" fill="#0f172a"/>
+  <text x="28" y="34" fill="#f8fafc" font-size="18" font-weight="700">Smooth — Suavização temporal em um salto brusco</text>
+  <text x="28" y="54" fill="#94a3b8" font-size="12">Resposta quadro a quadro quando a entrada salta de 0 para 100 (Adjust = 1.0, Sens = 100%)</text>
+
+  <rect x="70" y="76" width="460" height="290" rx="6" fill="#1e293b" stroke="#334155"/>
+  <line x1="70" y1="76.0" x2="530" y2="76.0" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="60" y="80.0" fill="#94a3b8" font-size="11" text-anchor="end">100</text>
+  <line x1="70" y1="148.5" x2="530" y2="148.5" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="60" y="152.5" fill="#94a3b8" font-size="11" text-anchor="end">75</text>
+  <line x1="70" y1="221.0" x2="530" y2="221.0" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="60" y="225.0" fill="#94a3b8" font-size="11" text-anchor="end">50</text>
+  <line x1="70" y1="293.5" x2="530" y2="293.5" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="60" y="297.5" fill="#94a3b8" font-size="11" text-anchor="end">25</text>
+  <line x1="70" y1="366.0" x2="530" y2="366.0" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="60" y="370.0" fill="#94a3b8" font-size="11" text-anchor="end">0</text>
+  <line x1="70.0" y1="76" x2="70.0" y2="366" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="70.0" y="384" fill="#94a3b8" font-size="11" text-anchor="middle">0</text>
+  <line x1="185.0" y1="76" x2="185.0" y2="366" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="185.0" y="384" fill="#94a3b8" font-size="11" text-anchor="middle">5</text>
+  <line x1="300.0" y1="76" x2="300.0" y2="366" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="300.0" y="384" fill="#94a3b8" font-size="11" text-anchor="middle">10</text>
+  <line x1="415.0" y1="76" x2="415.0" y2="366" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="415.0" y="384" fill="#94a3b8" font-size="11" text-anchor="middle">15</text>
+  <line x1="530.0" y1="76" x2="530.0" y2="366" stroke="#334155" stroke-dasharray="3,4"/>
+  <text x="530.0" y="384" fill="#94a3b8" font-size="11" text-anchor="middle">20</text>
+  <text x="300.0" y="404" fill="#f8fafc" font-size="12" text-anchor="middle">Leituras de controle (frames após o movimento)</text>
+  <text x="22" y="221.0" fill="#f8fafc" font-size="12" text-anchor="middle" transform="rotate(-90 22 221.0)">Saída (0 a 100)</text>
+  <line x1="70" y1="76" x2="530" y2="76" stroke="#64748b" stroke-dasharray="6,4" stroke-width="1.5"/>
+  <polyline fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linejoin="round" points="70.0,366.0 93.0,76.0 116.0,76.0 139.0,76.0 162.0,76.0 185.0,76.0 208.0,76.0 231.0,76.0 254.0,76.0 277.0,76.0 300.0,76.0 323.0,76.0 346.0,76.0 369.0,76.0 392.0,76.0 415.0,76.0 438.0,76.0 461.0,76.0 484.0,76.0 507.0,76.0 530.0,76.0"/>
+  <polyline fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linejoin="round" points="70.0,366.0 93.0,221.0 116.0,148.5 139.0,113.7 162.0,96.3 185.0,87.6 208.0,81.8 231.0,78.9 254.0,76.0 277.0,76.0 300.0,76.0 323.0,76.0 346.0,76.0 369.0,76.0 392.0,76.0 415.0,76.0 438.0,76.0 461.0,76.0 484.0,76.0 507.0,76.0 530.0,76.0"/>
+  <polyline fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linejoin="round" points="70.0,366.0 93.0,293.5 116.0,241.3 139.0,200.7 162.0,171.7 185.0,148.5 208.0,131.1 231.0,119.5 254.0,110.8 277.0,102.1 300.0,96.3 323.0,93.4 346.0,90.5 369.0,87.6 392.0,84.7 415.0,81.8 438.0,78.9 461.0,76.0 484.0,76.0 507.0,76.0 530.0,76.0"/>
+  <polyline fill="none" stroke="#fb7185" stroke-width="2.6" stroke-linejoin="round" points="70.0,366.0 93.0,337.0 116.0,310.9 139.0,287.7 162.0,267.4 185.0,250.0 208.0,232.6 231.0,218.1 254.0,206.5 277.0,194.9 300.0,183.3 323.0,174.6 346.0,165.9 369.0,157.2 392.0,151.4 415.0,145.6 438.0,139.8 461.0,134.0 484.0,128.2 507.0,125.3 530.0,122.4"/>
+  <rect x="542" y="76" width="194" height="176" rx="8" fill="#1e293b" stroke="#334155"/>
+  <text x="552" y="96" fill="#f8fafc" font-size="12" font-weight="700">Valores de Smooth</text>
+  <line x1="552" y1="118" x2="572" y2="118" stroke="#4ade80" stroke-width="3"/>
+  <text x="578" y="122" fill="#f8fafc" font-size="10.2">100% (instantâneo — padrão)</text>
+  <line x1="552" y1="146" x2="572" y2="146" stroke="#38bdf8" stroke-width="3"/>
+  <text x="578" y="150" fill="#f8fafc" font-size="10.2">50% (metade da dif./frame)</text>
+  <line x1="552" y1="174" x2="572" y2="174" stroke="#fbbf24" stroke-width="3"/>
+  <text x="578" y="178" fill="#f8fafc" font-size="10.2">25% (movimento suave)</text>
+  <line x1="552" y1="202" x2="572" y2="202" stroke="#fb7185" stroke-width="3"/>
+  <text x="578" y="206" fill="#f8fafc" font-size="10.2">10% (bem amortecido)</text>
+  <text x="552" y="238" fill="#94a3b8" font-size="10">Menor = filtra trepidações.</text>
+  <text x="552" y="251" fill="#94a3b8" font-size="10">Sempre avança ao menos ±1.</text>
+</svg>
