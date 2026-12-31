@@ -216,6 +216,7 @@ python scripts/sync_docs.py --check
 ## Documentação e referências
 
 - Versão dedicada do guia visual: **[docs/GUIA-VALORES-E-OSD.md](./docs/GUIA-VALORES-E-OSD.md)**
+- Sugestões e próximas melhorias: **[docs/ROADMAP.md](./docs/ROADMAP.md)**
 - Catálogo completo de decisões, erros resolvidos e validações: **[docs/INDEX.md](./docs/INDEX.md)**
 - Arquitetura real dos módulos: **[docs/CODE-STRUCTURE.md](./docs/CODE-STRUCTURE.md)**
 - Validação final no **PSP-3000 (`6.61 ARK-4 cIPL`)**: **[APR-003](./docs/aprendizados/APR-003-validacao-final-psp-3000-pops-iso.md)**

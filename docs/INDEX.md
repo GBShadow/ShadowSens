@@ -59,6 +59,9 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 
 | ID | Título | Severidade | Status | Arquivo |
 | :--- | :--- | :--- | :--- | :--- |
+| `DEB-TEC-001` | [Débito Técnico: savebtn não é carregado de [BUTTONS] no joysens.ini](./debitos-tecnicos/DEB-TEC-001-savebtn-ignorado-no-ini.md) | **baixa** | `aberto` | `DEB-TEC-001-savebtn-ignorado-no-ini.md` |
+| `DEB-TEC-002` | [Débito Técnico: paridade numérica entre minimath.c e powf não testada](./debitos-tecnicos/DEB-TEC-002-paridade-minimath-vs-libm.md) | **media** | `aberto` | `DEB-TEC-002-paridade-minimath-vs-libm.md` |
+| `DEB-TEC-003` | [Débito Técnico: ausência de CI automatizada e aviso de alvo clean no Makefile](./debitos-tecnicos/DEB-TEC-003-sem-ci-automatizada.md) | **baixa** | `aberto` | `DEB-TEC-003-sem-ci-automatizada.md` |
 
 ---
 
