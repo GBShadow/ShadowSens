@@ -46,6 +46,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `ERR-008` | [strcasecmp aceitava prefixo e sobrescrevia chave ou secao errada](./erros/ERR-008-strcasecmp-sobrescreve-chave-prefixo.md) | 2026-12-30 | `ERR-008-strcasecmp-sobrescreve-chave-prefixo.md` |
 | `ERR-009` | [Renderizacao do painel usava vram nao inicializado, stride fixo e indice sem limite](./erros/ERR-009-renderizacao-painel-vram-e-limites.md) | 2026-12-30 | `ERR-009-renderizacao-painel-vram-e-limites.md` |
 | `ERR-010` | [Instalacao de hooks sem validacao de opcode, sem limite de varredura e com falha parcial](./erros/ERR-010-hooks-sem-validacao-e-falha-parcial.md) | 2026-12-30 | `ERR-010-hooks-sem-validacao-e-falha-parcial.md` |
+| `ERR-011` | [Modos de remapeamento fora da faixa, debounce ausente e visibilidade do painel invertida](./erros/ERR-011-remap-fora-dos-limites-e-debounce-botoes.md) | 2026-12-30 | `ERR-011-remap-fora-dos-limites-e-debounce-botoes.md` |
 
 ---
 

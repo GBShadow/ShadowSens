@@ -1,5 +1,5 @@
 TARGET = joysens
-OBJS = main.o debug.o hook.o exports.o
+OBJS = main.o debug.o hook.o exports.o joy_core.o
 
 BUILD_PLUGIN = 1
 
