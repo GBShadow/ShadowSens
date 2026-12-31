@@ -15,6 +15,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `DEC-TEC-002` | [Exibir falhas de salvamento no painel do plugin](./decisoes-tecnicas/DEC-TEC-002-erro-de-salvamento-na-interface.md) | `superada` | 2026-12-30 | `DEC-TEC-002-erro-de-salvamento-na-interface.md` |
 | `DEC-TEC-003` | [Salvar todos os campos do INI em uma unica troca atomica](./decisoes-tecnicas/DEC-TEC-003-salvamento-atomico-multiplos-campos.md) | `vigente` | 2026-12-30 | `DEC-TEC-003-salvamento-atomico-multiplos-campos.md` |
 | `DEC-TEC-004` | [Instalar hooks de controle em duas fases com reversao em falha](./decisoes-tecnicas/DEC-TEC-004-instalacao-segura-e-reversao-de-hooks.md) | `vigente` | 2026-12-30 | `DEC-TEC-004-instalacao-segura-e-reversao-de-hooks.md` |
+| `DEC-TEC-005` | [Desativar overlay OSD no modo POPS preservando analogico e salvamento](./decisoes-tecnicas/DEC-TEC-005-desativar-osd-no-pops.md) | `vigente` | 2026-12-30 | `DEC-TEC-005-desativar-osd-no-pops.md` |
 
 ---
 

@@ -38,15 +38,11 @@ int (*g_setframebuf)(int unk, void* addr, int width, int psm, int sync);
 
 #ifndef JOYSENS_LITE
 static char debugmsg[PANEL_MSG_SIZE + 1];
-static char last_ctrl_msg[PANEL_MSG_SIZE + 1];
 static volatile int g_osd_ttl = 0;
-static volatile unsigned int g_last_fb_addr = 0;
-static volatile int g_last_fb_width = 0;
-static volatile int g_last_fb_psm = 0;
-static volatile int g_stale_ctrl_ticks = 0;
+static int g_is_pops = 0;
 extern u8 msx[];
 
-static void dbgprint_ex(const char* text, void* where, int width, int psm, int solid_bg)
+static void dbgprint(const char* text, void* where, int width, int psm)
 {
 	int needs_flush = 0;
 	unsigned int draw_addr;
@@ -54,7 +50,7 @@ static void dbgprint_ex(const char* text, void* where, int width, int psm, int s
 
 	draw_addr = panelResolveDrawAddr((unsigned int)where, width, psm, &needs_flush);
 	if (draw_addr == 0) return;
-	flush_bytes = panelDrawTextEx(text, (void*)draw_addr, width, psm, msx, solid_bg);
+	flush_bytes = panelDrawText(text, (void*)draw_addr, width, psm, msx);
 	if (needs_flush && flush_bytes > 0)
 		sceKernelDcacheWritebackRange((void*)draw_addr, flush_bytes);
 }
@@ -86,12 +82,6 @@ void adjust_values(SceCtrlData *pad_data, int count, int neg)
 	int i;
 	int intc;
 	u64 this_tick;
-#ifndef JOYSENS_LITE
-	char ctrl_snap[PANEL_MSG_SIZE + 1];
-	unsigned int fb_addr = 0;
-	int fb_w = 0, fb_psm = 0;
-	ctrl_snap[0] = '\0';
-#endif
 	sceRtcGetCurrentTick(&this_tick);
 
 	intc = pspSdkDisableInterrupts();
@@ -102,43 +92,21 @@ void adjust_values(SceCtrlData *pad_data, int count, int neg)
 		pad_data[i].Buttons = btns;
 
 #ifndef JOYSENS_LITE
-		{
+		if (!g_is_pops) {
 			int save_err = 0;
 			int show_panel = joyShouldShowPanel(&g_buttons, &g_runtime, btns, neg);
-			int active;
 #if defined(CONFIG) && !defined(CONFIG_NOSAVE)
 			save_err = g_save_error;
 #endif
-			active = (show_panel || save_err || g_init_error) ? 1 : 0;
 			joyFormatPanel(debugmsg, sizeof(debugmsg), &g_settings, &g_runtime,
 				g_runtime.last_real_lx, g_runtime.last_real_ly,
 				pad_data[i].Lx, pad_data[i].Ly,
 				save_err, g_init_error, show_panel, JOYSENSVERSION);
 			g_osd_ttl = show_panel ? PANEL_OSD_TTL_FRAMES : 0;
-			if (i == count - 1) {
-				int text_changed = (strcmp(debugmsg, last_ctrl_msg) != 0);
-				if (g_stale_ctrl_ticks < 1000) g_stale_ctrl_ticks++;
-				if (panelShouldDrawFromCtrl(g_last_fb_addr != 0, active, g_stale_ctrl_ticks, text_changed)) {
-					memcpy(ctrl_snap, debugmsg, sizeof(ctrl_snap));
-					ctrl_snap[PANEL_MSG_SIZE] = '\0';
-					memcpy(last_ctrl_msg, ctrl_snap, sizeof(last_ctrl_msg));
-					fb_addr = g_last_fb_addr;
-					fb_w = g_last_fb_width;
-					fb_psm = g_last_fb_psm;
-					if (g_stale_ctrl_ticks >= 4) g_stale_ctrl_ticks = 0;
-				} else if (!active) {
-					last_ctrl_msg[0] = '\0';
-				}
-			}
 		}
 #endif
 	}
 	pspSdkEnableInterrupts(intc);
-
-#ifndef JOYSENS_LITE
-	if (ctrl_snap[0] != '\0')
-		dbgprint_ex(ctrl_snap, (void*)fb_addr, fb_w, fb_psm, 1);
-#endif
 }
 
 int higher_fw_flag = 0;
@@ -170,13 +138,10 @@ int setframebuf_hook_func(int unk, void* addr, int width, int psm, int sync)
 	int keep_err;
 	int keep;
 
+	if (g_is_pops)
+		return g_setframebuf ? g_setframebuf(unk, addr, width, psm, sync) : 0;
+
 	intc = pspSdkDisableInterrupts();
-	if (panelIsValidFramebuf((unsigned int)addr, width, psm)) {
-		g_last_fb_addr = (unsigned int)addr;
-		g_last_fb_width = width;
-		g_last_fb_psm = psm;
-		g_stale_ctrl_ticks = 0;
-	}
 	ttl = g_osd_ttl;
 	keep_err = g_init_error;
 #if defined(CONFIG) && !defined(CONFIG_NOSAVE)
@@ -194,7 +159,7 @@ int setframebuf_hook_func(int unk, void* addr, int width, int psm, int sync)
 	pspSdkEnableInterrupts(intc);
 
 	if (snapshot[0] != '\0')
-		dbgprint_ex(snapshot, addr, width, psm, 0);
+		dbgprint(snapshot, addr, width, psm);
 	return g_setframebuf ? g_setframebuf(unk, addr, width, psm, sync) : 0;
 }
 #endif
@@ -248,9 +213,11 @@ int main_thread(SceSize args, void *argp)
 	}
 
 #ifndef JOYSENS_LITE
-	debuglog("\nHooking sceDisplaySetFrameBuf...\n");
-	if (hook_install_single((const unsigned int*)sceDisplaySetFrameBuf, setframebuf_hook_func, &g_framebuf_hook, (void**)&g_setframebuf) != 0)
-		debuglog("Could not hook setframebuf function\n");
+	if (!g_is_pops) {
+		debuglog("\nHooking sceDisplaySetFrameBuf...\n");
+		if (hook_install_single((const unsigned int*)sceDisplaySetFrameBuf, setframebuf_hook_func, &g_framebuf_hook, (void**)&g_setframebuf) != 0)
+			debuglog("Could not hook setframebuf function\n");
+	}
 #endif
 
 #ifdef CONFIG
@@ -323,6 +290,9 @@ int module_start(SceSize args, void *argp)
 
 	g_executable = (char*)joySelectSection(apitype, umdID[0] ? umdID : 0, init_name,
 		g_stringbuffer, sizeof(g_stringbuffer));
+#ifndef JOYSENS_LITE
+	g_is_pops = (strcmp(g_executable, "POPS") == 0);
+#endif
 	debuglog("executable: %s\n", g_executable);
 
 	higher_fw_flag = (sceKernelDevkitVersion() > 0x06000000) ? 1 : 0;
