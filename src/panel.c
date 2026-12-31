@@ -38,9 +38,9 @@ unsigned int panelResolveDrawAddr(unsigned int addr, int width, int psm, int* ne
 	if (needs_flush) *needs_flush = 0;
 	if (!panelIsValidFramebuf(addr, width, psm)) return 0;
 
-	/* Use cached address with bounded D-cache writeback to avoid slow uncached VRAM stores in display hooks */
-	if (needs_flush) *needs_flush = 1;
-	return addr & ~0x40000000U;
+	/* Hardware uncached mirror avoids read-modify-writing 64-byte D-cache lines
+	 * that smear stale background bands over GE/POPS framebuffer updates. */
+	return (addr & ~0x40000000U) | 0x40000000U;
 }
 
 int panelStepTtl(int* ttl, int pinned, int keep_error)
