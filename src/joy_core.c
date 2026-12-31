@@ -600,7 +600,17 @@ void joyFormatPanel(char* out, size_t out_size, const JoySettings* settings,
 		return;
 	}
 	if (save_error) {
-		panelBufAppend(out, out_size, used, saveErrorMessage(1));
+		used = panelBufAppend(out, out_size, used, saveErrorMessage(1));
+#if defined(CONFIG) && !defined(CONFIG_NOSAVE)
+		{
+			int step = 0, err = 0;
+			cfgGetLastSaveError(&step, &err);
+			if (step != 0) {
+				sprintf(line, "(S%i:%08X)\n", step, (unsigned int)err);
+				panelBufAppend(out, out_size, used, line);
+			}
+		}
+#endif
 		return;
 	}
 	if (!show_panel || !settings || !runtime || !version)

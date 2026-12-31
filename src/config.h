@@ -31,6 +31,7 @@ int		cfgSetEntries( cfgFile* cfg, const cfgEntry* entries, int count );
 int		cfgSetString( cfgFile* cfg, const char* section, const char* element, const char* value );
 int		cfgSetFloat( cfgFile* cfg, const char* section, const char* element, float value );
 int		cfgSetInt( cfgFile* cfg, const char* section, const char* element, int value );
+void	cfgGetLastSaveError( int* step, int* err );
 #endif
 
 #endif

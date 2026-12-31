@@ -223,7 +223,34 @@ int main(int argc, char **argv) {
     }
     free(rec_data);
 
-    /* 6. Invalid arguments rejected before touching file */
+    /* 6. Stale 0-byte .bak and stale .tmp self-heal; non-empty .bak stays protected */
+    remove(tmp_path); remove(bak_path); remove(cut_path);
+    write_all(work_path, orig_data, orig_len);
+    write_all(bak_path, "", 0);
+    write_all(tmp_path, "partial-junk", 12);
+    cfg = cfgOpen(work_path);
+    require_eq_int(saveSettings(cfg, "VSH", &s), 0, "stale 0-byte bak and tmp self-heal");
+    if (file_exists(bak_path) || file_exists(tmp_path)) {
+        fprintf(stderr, "FAIL stale files not cleaned after successful save\n");
+        return 1;
+    }
+
+    write_all(work_path, orig_data, orig_len);
+    write_all(bak_path, "real-backup", 11);
+    cfg = cfgOpen(work_path);
+    require_eq_int(saveSettings(cfg, "VSH", &s), -1, "non-empty bak protected");
+    {
+        int step = 0, err = 0;
+        cfgGetLastSaveError(&step, &err);
+        require_eq_int(step, 2, "non-empty bak error step");
+    }
+    if (!file_exists(bak_path)) {
+        fprintf(stderr, "FAIL real backup was deleted\n");
+        return 1;
+    }
+    remove(bak_path);
+
+    /* 7. Invalid arguments rejected before touching file */
     write_all(work_path, orig_data, orig_len);
     cfg = cfgOpen(work_path);
     JoySettings bad = s;

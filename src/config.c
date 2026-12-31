@@ -441,6 +441,35 @@ int*	cfgGetIntv( cfgFile* cfg, const char* section, const char* element, int def
 }
 
 #ifndef CONFIG_NOSAVE
+static int lastSaveStep = 0;
+static int lastSaveIoError = 0;
+
+static void setSaveError(int step, int err)
+{
+	lastSaveStep = step;
+	lastSaveIoError = err;
+}
+
+void cfgGetLastSaveError(int* step, int* err)
+{
+	if (step) *step = lastSaveStep;
+	if (err) *err = lastSaveIoError;
+}
+
+static int checkAndClearStaleFile(const char* path, int protectNonEmpty)
+{
+	int fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+	if (fd < 0) return 0;
+	if (protectNonEmpty) {
+		int size = sceIoLseek32(fd, 0, SEEK_END);
+		sceIoClose(fd);
+		if (size != 0) return -1;
+	} else {
+		sceIoClose(fd);
+	}
+	return sceIoRemove(path);
+}
+
 static int trimWorkingFile(const char* name, int length)
 {
 	char trimmed[128];
@@ -626,45 +655,61 @@ int cfgSetEntries(cfgFile* cfg, const cfgEntry* entries, int count)
 {
 	char temporary[128], backup[128];
 	cfgFile working;
-	int i, source, destination, nread, result = -1, backupProbe;
+	int i, source, destination, nread, rc, result = -1;
 	int anyChanged = 0;
-	if (!cfg || !entries || count <= 0) return -1;
-	if (strlen(cfg->name) + 8 >= sizeof(temporary)) return -1;
+	setSaveError(0, 0);
+	if (!cfg || !entries || count <= 0) { setSaveError(1, -1); return -1; }
+	if (strlen(cfg->name) + 8 >= sizeof(temporary)) { setSaveError(1, -2); return -1; }
 	for (i = 0; i < count; i++) {
 		if (!entries[i].section || !entries[i].element || !entries[i].value ||
 			entries[i].section[0] == '\0' || entries[i].element[0] == '\0' ||
 			strlen(entries[i].section) + strlen(entries[i].element) + strlen(entries[i].value) + 16 >= BUFFER_SIZE) {
+			setSaveError(1, -3);
 			return -1;
 		}
 	}
 	if (appendSuffix(temporary, sizeof(temporary), cfg->name, ".tmp") < 0 ||
-		appendSuffix(backup, sizeof(backup), cfg->name, ".bak") < 0) return -1;
-	backupProbe = sceIoOpen(backup, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0777);
-	if (backupProbe < 0) return -1;
-	if (sceIoClose(backupProbe) < 0 || sceIoRemove(backup) < 0) return -1;
+		appendSuffix(backup, sizeof(backup), cfg->name, ".bak") < 0) {
+		setSaveError(1, -4);
+		return -1;
+	}
+	/* Protect any non-empty backup; remove stale 0-byte .bak left by an aborted save. */
+	rc = checkAndClearStaleFile(backup, 1);
+	if (rc < 0) { setSaveError(2, rc); return -1; }
+	rc = checkAndClearStaleFile(temporary, 0);
+	if (rc < 0) { setSaveError(3, rc); return -1; }
 	source = sceIoOpen(cfg->name, PSP_O_RDONLY, 0);
-	if (source < 0) return -1;
+	if (source < 0) { setSaveError(3, source); return -1; }
 	destination = sceIoOpen(temporary, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0777);
-	if (destination < 0) { sceIoClose(source); return -1; }
-	while ((nread = sceIoRead(source, ioScratch, sizeof(ioScratch))) > 0)
-		if (sceIoWrite(destination, ioScratch, nread) != nread) { nread = -1; break; }
-	if (sceIoClose(source) < 0) nread = -1;
-	if (sceIoClose(destination) < 0) nread = -1;
+	if (destination < 0) { setSaveError(4, destination); sceIoClose(source); return -1; }
+	while ((nread = sceIoRead(source, ioScratch, sizeof(ioScratch))) > 0) {
+		int written = sceIoWrite(destination, ioScratch, nread);
+		if (written != nread) { setSaveError(5, written < 0 ? written : -1); nread = -1; break; }
+	}
+	if (nread < 0 && lastSaveStep == 0) setSaveError(5, nread);
+	if ((rc = sceIoClose(source)) < 0) { if (lastSaveStep == 0) setSaveError(5, rc); nread = -1; }
+	if ((rc = sceIoClose(destination)) < 0) { if (lastSaveStep == 0) setSaveError(5, rc); nread = -1; }
 	if (nread < 0) goto cleanup;
 	memset(&working, 0, sizeof(working));
 	strcpy(working.name, temporary);
 	for (i = 0; i < count; i++) {
 		int entryChanged = 0;
-		if (cfgSetStringWorking(&working, entries[i].section, entries[i].element, entries[i].value, &entryChanged) != 0)
+		rc = cfgSetStringWorking(&working, entries[i].section, entries[i].element, entries[i].value, &entryChanged);
+		if (rc != 0) {
+			setSaveError(6, rc);
 			goto cleanup;
+		}
 		if (entryChanged) anyChanged = 1;
 	}
 	if (!anyChanged) {
 		result = 0;
 		goto cleanup;
 	}
-	if (sceIoRename(cfg->name, backup) < 0) goto cleanup;
-	if (sceIoRename(temporary, cfg->name) < 0) {
+	rc = sceIoRename(cfg->name, backup);
+	if (rc < 0) { setSaveError(7, rc); goto cleanup; }
+	rc = sceIoRename(temporary, cfg->name);
+	if (rc < 0) {
+		setSaveError(8, rc);
 		/* Keep the backup if the rollback fails. */
 		sceIoRename(backup, cfg->name);
 		goto cleanup;

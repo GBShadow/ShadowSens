@@ -35,17 +35,12 @@ int panelIsValidFramebuf(unsigned int addr, int width, int psm)
 
 unsigned int panelResolveDrawAddr(unsigned int addr, int width, int psm, int* needs_flush)
 {
-	unsigned int base;
 	if (needs_flush) *needs_flush = 0;
 	if (!panelIsValidFramebuf(addr, width, psm)) return 0;
 
-	base = addr & ~0x40000000U;
-	if (base >= PSP_VRAM_START && base < PSP_VRAM_END) {
-		/* Hardware uncached VRAM mirror avoids stale D-cache lines conflicting with GE */
-		return base | 0x40000000U;
-	}
+	/* Use cached address with bounded D-cache writeback to avoid slow uncached VRAM stores in display hooks */
 	if (needs_flush) *needs_flush = 1;
-	return base;
+	return addr & ~0x40000000U;
 }
 
 int panelStepTtl(int* ttl, int pinned, int keep_error)

@@ -48,6 +48,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | `ERR-010` | [Instalacao de hooks sem validacao de opcode, sem limite de varredura e com falha parcial](./erros/ERR-010-hooks-sem-validacao-e-falha-parcial.md) | 2026-12-30 | `ERR-010-hooks-sem-validacao-e-falha-parcial.md` |
 | `ERR-011` | [Modos de remapeamento fora da faixa, debounce ausente e visibilidade do painel invertida](./erros/ERR-011-remap-fora-dos-limites-e-debounce-botoes.md) | 2026-12-30 | `ERR-011-remap-fora-dos-limites-e-debounce-botoes.md` |
 | `ERR-012` | [OSD piscava/cortava na tela HOME do POPS e apitype de PS1/ISO ignorava secoes esperadas](./erros/ERR-012-osd-piscando-e-apitype-pops-iso.md) | 2026-12-30 | `ERR-012-osd-piscando-e-apitype-pops-iso.md` |
+| `ERR-013` | [Backup de 0 bytes bloqueava salvamentos futuros e VRAM sem cache degrada display no POPS](./erros/ERR-013-bak-zero-bytes-trava-salvamento-e-vram-sem-cache.md) | 2026-12-30 | `ERR-013-bak-zero-bytes-trava-salvamento-e-vram-sem-cache.md` |
 
 ---
 

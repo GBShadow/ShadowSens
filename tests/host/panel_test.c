@@ -38,17 +38,17 @@ static void test_framebuf_validation(void) {
     require_eq_int(panelIsValidFramebuf(0x0BFFF000U, 512, 3), 0, "RAM overflow");
     require_eq_int(panelIsValidFramebuf(0x04000000U, 1024, 3), 1, "VRAM width 1024 32bpp");
 
-    /* Uncached VRAM mirror resolution & TTL behavior */
+    /* Cached framebuffer resolution with bounded D-cache flush & TTL behavior */
     {
-        int needs_flush = 1;
+        int needs_flush = 0;
         unsigned int addr = panelResolveDrawAddr(0x04000000U, 512, 3, &needs_flush);
-        require_eq_int((int)(addr == 0x44000000U), 1, "VRAM cached -> uncached mirror");
-        require_eq_int(needs_flush, 0, "VRAM uncached needs no flush");
+        require_eq_int((int)(addr == 0x04000000U), 1, "VRAM stays cached");
+        require_eq_int(needs_flush, 1, "VRAM cached requires flush");
 
-        needs_flush = 1;
+        needs_flush = 0;
         addr = panelResolveDrawAddr(0x44088000U, 512, 3, &needs_flush);
-        require_eq_int((int)(addr == 0x44088000U), 1, "VRAM already uncached");
-        require_eq_int(needs_flush, 0, "VRAM already uncached needs no flush");
+        require_eq_int((int)(addr == 0x04088000U), 1, "VRAM uncached normalized to cached");
+        require_eq_int(needs_flush, 1, "VRAM normalized requires flush");
 
         needs_flush = 0;
         addr = panelResolveDrawAddr(0x08800000U, 512, 3, &needs_flush);
