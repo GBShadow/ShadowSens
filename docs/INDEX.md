@@ -68,6 +68,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | :--- | :--- | :--- | :--- |
 | `APR-001` | [Limites do PPSSPP para plugins de kernel](./aprendizados/APR-001-validacao-emulador-psp.md) | universal | `APR-001-validacao-emulador-psp.md` |
 | `APR-002` | [Validacao em hardware real no PSP-3000 (6.61 ARK-4 cIPL)](./aprendizados/APR-002-validacao-psp-3000-ark4.md) | projeto | `APR-002-validacao-psp-3000-ark4.md` |
+| `APR-003` | [Validacao final no PSP-3000 em VSH, ISO e POPS e limitacao de buffer unico](./aprendizados/APR-003-validacao-final-psp-3000-pops-iso.md) | projeto | `APR-003-validacao-final-psp-3000-pops-iso.md` |
 
 ---
 
