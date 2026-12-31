@@ -56,13 +56,8 @@ int panelStepTtl(int* ttl, int pinned, int keep_error)
 
 int panelShouldDrawFromCtrl(int has_valid_fb, int active, int stale_ctrl_ticks, int text_changed)
 {
-	if (!has_valid_fb || !active)
-		return 0;
-	if (text_changed && stale_ctrl_ticks >= 3)
-		return 1;
-	if (stale_ctrl_ticks >= 4)
-		return 1;
-	return 0;
+	(void)text_changed;
+	return (has_valid_fb && active && stale_ctrl_ticks >= 3) ? 1 : 0;
 }
 
 static void clearLineTail(void* baseptr, int width, int psm, int x, int y, int end_x)

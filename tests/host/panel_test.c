@@ -83,9 +83,9 @@ static void test_framebuf_validation(void) {
     require_eq_int(panelShouldDrawFromCtrl(1, 0, 10, 1), 0, "ctrl draw requires active");
     require_eq_int(panelShouldDrawFromCtrl(1, 1, 1, 1), 0, "ctrl draw skips normal 60Hz apps");
     require_eq_int(panelShouldDrawFromCtrl(1, 1, 2, 1), 0, "ctrl draw skips double-polled frame");
-    require_eq_int(panelShouldDrawFromCtrl(1, 1, 3, 1), 1, "ctrl draw triggers on text change after 3 ticks");
-    require_eq_int(panelShouldDrawFromCtrl(1, 1, 3, 0), 0, "ctrl draw waits for 4 ticks if unchanged");
-    require_eq_int(panelShouldDrawFromCtrl(1, 1, 4, 0), 1, "ctrl draw refreshes every 4 stale ticks");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 3, 1), 1, "ctrl draw triggers every tick once stale >= 3 (changed)");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 3, 0), 1, "ctrl draw triggers every tick once stale >= 3 (steady)");
+    require_eq_int(panelShouldDrawFromCtrl(1, 1, 4, 0), 1, "ctrl draw stays active on stale ticks");
 }
 
 static void test_draw_and_bounds(void) {

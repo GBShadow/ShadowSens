@@ -125,7 +125,6 @@ void adjust_values(SceCtrlData *pad_data, int count, int neg)
 					fb_addr = g_last_fb_addr;
 					fb_w = g_last_fb_width;
 					fb_psm = g_last_fb_psm;
-					if (g_stale_ctrl_ticks >= 4) g_stale_ctrl_ticks = 0;
 				} else if (!active) {
 					last_ctrl_msg[0] = '\0';
 				}
